@@ -1,0 +1,92 @@
+import { Router, Request, Response } from 'express';
+import { db } from '../db.js';
+import { validateTelegramInitData, TelegramUserData } from '../telegram.js';
+
+export const authRouter = Router();
+
+authRouter.post('/', (req: Request, res: Response) => {
+  try {
+    const { initData, devUserId, devName, devUsername } = req.body;
+
+    let userData: TelegramUserData | undefined;
+
+    if (initData) {
+      const validation = validateTelegramInitData(initData);
+      if (validation.isValid && validation.user) {
+        userData = validation.user;
+      }
+    }
+
+    // Allow dev login override
+    if (!userData && devUserId) {
+      userData = {
+        id: Number(devUserId),
+        first_name: devName || `User_${devUserId}`,
+        username: devUsername || `user_${devUserId}`,
+        photo_url: `https://api.dicebear.com/7.x/notionists/svg?seed=${devName || devUserId}&backgroundColor=f8eff3`,
+      };
+    }
+
+    if (!userData) {
+      // Default fallback mock user for convenient direct browser preview
+      userData = {
+        id: 1001,
+        first_name: 'Артём',
+        username: 'artem_dev',
+        photo_url: 'https://api.dicebear.com/7.x/notionists/svg?seed=Artem&backgroundColor=f8eff3',
+      };
+    }
+
+    // Upsert user into DB
+    const existing = db.prepare('SELECT * FROM users WHERE id = ?').get(userData.id) as any;
+    if (!existing) {
+      db.prepare(`
+        INSERT INTO users (id, first_name, last_name, username, photo_url)
+        VALUES (?, ?, ?, ?, ?)
+      `).run(
+        userData.id,
+        userData.first_name,
+        userData.last_name || null,
+        userData.username || null,
+        userData.photo_url || null
+      );
+    } else {
+      db.prepare(`
+        UPDATE users
+        SET first_name = ?, last_name = ?, username = ?, photo_url = ?
+        WHERE id = ?
+      `).run(
+        userData.first_name,
+        userData.last_name || null,
+        userData.username || null,
+        userData.photo_url || null,
+        userData.id
+      );
+    }
+
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userData.id) as any;
+
+    let pair: any = null;
+    let partner: any = null;
+
+    if (user.pair_id) {
+      pair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(user.pair_id);
+      if (pair) {
+        const partnerId = pair.user1_id === user.id ? pair.user2_id : pair.user1_id;
+        if (partnerId) {
+          partner = db.prepare('SELECT id, first_name, username, photo_url FROM users WHERE id = ?').get(partnerId);
+        }
+      }
+    }
+
+    res.json({
+      ok: true,
+      user,
+      pair,
+      partner,
+    });
+  } catch (err: any) {
+    console.error('Auth route error:', err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});

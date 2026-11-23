@@ -1,0 +1,158 @@
+import crypto from 'node:crypto';
+import { config } from './config.js';
+
+export interface TelegramUserData {
+  id: number;
+  first_name: string;
+  last_name?: string;
+  username?: string;
+  photo_url?: string;
+  language_code?: string;
+}
+
+export function validateTelegramInitData(initDataString: string): { isValid: boolean; user?: TelegramUserData } {
+  if (!initDataString) {
+    return { isValid: false };
+  }
+
+  // Handle mock dev data in development or demo mode
+  if (initDataString.startsWith('mock_')) {
+    try {
+      const parts = initDataString.split('___');
+      const userId = parseInt(parts[1] || '1001', 10);
+      const name = parts[2] || (userId === 1001 ? 'Артём' : 'Алиса');
+      const username = parts[3] || (userId === 1001 ? 'artem_dev' : 'alisa_love');
+      return {
+        isValid: true,
+        user: {
+          id: userId,
+          first_name: name,
+          username: username,
+          photo_url: `https://api.dicebear.com/7.x/notionists/svg?seed=${name}&backgroundColor=f8eff3`,
+        },
+      };
+    } catch {
+      return { isValid: false };
+    }
+  }
+
+  // If no bot token is configured in environment, parse user directly (convenient dev mode)
+  if (!config.telegramBotToken) {
+    try {
+      const params = new URLSearchParams(initDataString);
+      const userRaw = params.get('user');
+      if (userRaw) {
+        const user = JSON.parse(userRaw) as TelegramUserData;
+        return { isValid: true, user };
+      }
+    } catch (e) {
+      console.warn('Failed to parse dev initData without token', e);
+    }
+    return { isValid: false };
+  }
+
+  try {
+    const params = new URLSearchParams(initDataString);
+    const hash = params.get('hash');
+    if (!hash) return { isValid: false };
+
+    params.delete('hash');
+
+    // Sort parameters alphabetically
+    const dataCheckString = Array.from(params.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, val]) => `${key}=${val}`)
+      .join('\n');
+
+    // secret_key = HMAC_SHA256("WebAppData", botToken)
+    const secretKey = crypto
+      .createHmac('sha256', 'WebAppData')
+      .update(config.telegramBotToken)
+      .digest();
+
+    // calculated_hash = HMAC_SHA256(secretKey, dataCheckString)
+    const calculatedHash = crypto
+      .createHmac('sha256', secretKey)
+      .update(dataCheckString)
+      .digest('hex');
+
+    if (calculatedHash !== hash) {
+      return { isValid: false };
+    }
+
+    const userRaw = params.get('user');
+    const user = userRaw ? (JSON.parse(userRaw) as TelegramUserData) : undefined;
+    return { isValid: true, user };
+  } catch (err) {
+    console.error('Error validating Telegram initData:', err);
+    return { isValid: false };
+  }
+}
+
+export async function createTelegramInvoiceLink(params: {
+  title: string;
+  description: string;
+  payload: string;
+  starsAmount: number;
+}): Promise<{ ok: boolean; invoiceLink?: string; error?: string }> {
+  // If in dev mode without bot token, simulate invoice link
+  if (!config.telegramBotToken) {
+    return {
+      ok: true,
+      invoiceLink: `https://t.me/$stars_invoice_mock?payload=${encodeURIComponent(params.payload)}`,
+    };
+  }
+
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${config.telegramBotToken}/createInvoiceLink`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: params.title,
+        description: params.description,
+        payload: params.payload,
+        currency: 'XTR', // Telegram Stars currency code
+        prices: [{ label: params.title, amount: params.starsAmount }],
+      }),
+    });
+
+    const data = (await response.json()) as { ok: boolean; result?: string; description?: string };
+    if (data.ok && data.result) {
+      return { ok: true, invoiceLink: data.result };
+    } else {
+      return { ok: false, error: data.description || 'Failed to create invoice link' };
+    }
+  } catch (err: any) {
+    console.error('Failed to call createInvoiceLink:', err);
+    return { ok: false, error: err.message };
+  }
+}
+
+export async function sendTelegramNotification(
+  chatId: number,
+  text: string,
+  replyMarkup?: any
+): Promise<boolean> {
+  if (!config.telegramBotToken) {
+    console.log(`[Mock Telegram Push -> ${chatId}]: ${text}`);
+    return true;
+  }
+
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${config.telegramBotToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        parse_mode: 'HTML',
+        reply_markup: replyMarkup,
+      }),
+    });
+    const result = await response.json();
+    return !!result.ok;
+  } catch (err) {
+    console.error(`Failed to send notification to ${chatId}:`, err);
+    return false;
+  }
+}

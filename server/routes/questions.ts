@@ -1,0 +1,332 @@
+import { Router, Request, Response } from 'express';
+import crypto from 'node:crypto';
+import { db } from '../db.js';
+import { sendTelegramNotification } from '../telegram.js';
+
+export const questionsRouter = Router();
+
+// Helper to calculate days together
+function calculateDaysTogether(createdAt: string): number {
+  const createdDate = new Date(createdAt);
+  const diffTime = Math.abs(Date.now() - createdDate.getTime());
+  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+  return Math.max(1, diffDays + 1);
+}
+
+questionsRouter.get('/today', (req: Request, res: Response) => {
+  try {
+    const userId = Number(req.query.userId);
+    if (!userId) {
+      return res.status(400).json({ ok: false, error: 'userId is required' });
+    }
+
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+    if (!user || !user.pair_id) {
+      return res.status(404).json({ ok: false, error: 'Пользователь еще не состоит в паре' });
+    }
+
+    const pair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(user.pair_id) as any;
+    if (!pair) {
+      return res.status(404).json({ ok: false, error: 'Пара не найдена' });
+    }
+
+    const partnerId = pair.user1_id === user.id ? pair.user2_id : pair.user1_id;
+    let partner: any = null;
+    if (partnerId) {
+      partner = db.prepare('SELECT id, first_name, username, photo_url FROM users WHERE id = ?').get(partnerId);
+    }
+
+    // Get current question for the pair
+    // Check if there are active custom questions first
+    const customQ = db.prepare(`
+      SELECT * FROM custom_questions
+      WHERE pair_id = ? AND status = 'active'
+      ORDER BY id ASC LIMIT 1
+    `).get(pair.id) as any;
+
+    let currentQuestion: any = null;
+
+    if (customQ) {
+      currentQuestion = {
+        id: -customQ.id, // negative id for custom questions
+        pack_id: 'custom_secret',
+        pack_title: '💌 Секретный вопрос от партнера',
+        question_text: customQ.question_text,
+        order_num: pair.current_question_index,
+        is_custom: true,
+      };
+    } else {
+      // Find question by order_num in available packs
+      // Count total questions in free pack
+      const freeCount = (db.prepare("SELECT COUNT(*) as count FROM questions WHERE pack_id = 'daily_free'").get() as any).count || 20;
+      const effectiveIndex = ((pair.current_question_index - 1) % freeCount) + 1;
+
+      const q = db.prepare(`
+        SELECT q.id, q.pack_id, q.question_text, q.order_num, p.title as pack_title, p.icon as pack_icon
+        FROM questions q
+        JOIN question_packs p ON q.pack_id = p.id
+        WHERE q.pack_id = 'daily_free' AND q.order_num = ?
+      `).get(effectiveIndex) as any;
+
+      if (q) {
+        currentQuestion = q;
+      } else {
+        // Fallback to first question
+        currentQuestion = db.prepare(`
+          SELECT q.id, q.pack_id, q.question_text, q.order_num, p.title as pack_title, p.icon as pack_icon
+          FROM questions q
+          JOIN question_packs p ON q.pack_id = p.id
+          WHERE q.pack_id = 'daily_free'
+          ORDER BY q.order_num ASC LIMIT 1
+        `).get() as any;
+      }
+    }
+
+    if (!currentQuestion) {
+      return res.status(404).json({ ok: false, error: 'Вопросы не найдены' });
+    }
+
+    // Fetch user answer
+    const myAnswerRow = db.prepare(`
+      SELECT * FROM answers
+      WHERE pair_id = ? AND question_id = ? AND user_id = ?
+    `).get(pair.id, currentQuestion.id, user.id) as any;
+
+    // Fetch partner answer
+    let partnerAnswerRow: any = null;
+    if (partnerId) {
+      partnerAnswerRow = db.prepare(`
+        SELECT * FROM answers
+        WHERE pair_id = ? AND question_id = ? AND user_id = ?
+      `).get(pair.id, currentQuestion.id, partnerId) as any;
+    }
+
+    const myAnswer = myAnswerRow ? myAnswerRow.answer_text : null;
+    const partnerAnswered = Boolean(partnerAnswerRow);
+
+    // SECURITY CHECK:
+    // Only return the partner's actual answer text if BOTH have answered!
+    const isRevealed = Boolean(myAnswer && partnerAnswered);
+    const partnerAnswer = isRevealed ? partnerAnswerRow.answer_text : null;
+
+    // Stats
+    const daysTogether = calculateDaysTogether(pair.created_at);
+    const totalAnswered = (db.prepare(`
+      SELECT COUNT(DISTINCT question_id) as count FROM answers WHERE pair_id = ?
+    `).get(pair.id) as any).count || 0;
+
+    res.json({
+      ok: true,
+      question: currentQuestion,
+      myAnswer,
+      partnerAnswered,
+      partnerAnswer,
+      isRevealed,
+      daysTogether,
+      totalAnswered,
+      partner,
+      pairIndex: pair.current_question_index,
+    });
+  } catch (err: any) {
+    console.error('Get today question error:', err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+questionsRouter.post('/answer', async (req: Request, res: Response) => {
+  try {
+    const { userId, questionId, answerText } = req.body;
+    if (!userId || questionId === undefined || !answerText?.trim()) {
+      return res.status(400).json({ ok: false, error: 'Необходимо указать текст ответа' });
+    }
+
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+    if (!user || !user.pair_id) {
+      return res.status(400).json({ ok: false, error: 'Пара не найдена' });
+    }
+
+    const pair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(user.pair_id) as any;
+    if (!pair) {
+      return res.status(404).json({ ok: false, error: 'Пара не найдена' });
+    }
+
+    const partnerId = pair.user1_id === user.id ? pair.user2_id : pair.user1_id;
+
+    // Upsert answer
+    const existing = db.prepare(`
+      SELECT * FROM answers WHERE pair_id = ? AND question_id = ? AND user_id = ?
+    `).get(pair.id, questionId, user.id) as any;
+
+    if (existing) {
+      db.prepare(`
+        UPDATE answers SET answer_text = ?, created_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `).run(answerText.trim(), existing.id);
+    } else {
+      const answerId = 'ans_' + crypto.randomUUID();
+      db.prepare(`
+        INSERT INTO answers (id, pair_id, question_id, user_id, answer_text)
+        VALUES (?, ?, ?, ?, ?)
+      `).run(answerId, pair.id, questionId, user.id, answerText.trim());
+    }
+
+    // Check if partner has answered
+    let partnerAnswerRow: any = null;
+    if (partnerId) {
+      partnerAnswerRow = db.prepare(`
+        SELECT * FROM answers WHERE pair_id = ? AND question_id = ? AND user_id = ?
+      `).get(pair.id, questionId, partnerId) as any;
+    }
+
+    const partnerAnswered = Boolean(partnerAnswerRow);
+    const isRevealed = partnerAnswered;
+
+    // Send notifications
+    if (partnerId) {
+      if (isRevealed) {
+        // Both answered! Trigger celebration push
+        await sendTelegramNotification(
+          partnerId,
+          `✨ <b>Магия сработала!</b>\n\n${user.first_name} только что ответил(а) на вопрос дня! Блюр снят — заходи прочитать ответы друг друга! 🥂`
+        );
+      } else {
+        // Partner hasn't answered yet -> tease them with blur notice
+        await sendTelegramNotification(
+          partnerId,
+          `🤫 <b>Твоя половинка уже ответила!</b>\n\n${user.first_name} оставил(а) свой тайный ответ. Напиши свой, чтобы сорвать замок и прочитать! 🔒`
+        );
+      }
+    }
+
+    res.json({
+      ok: true,
+      myAnswer: answerText.trim(),
+      partnerAnswered,
+      isRevealed,
+      partnerAnswer: isRevealed ? partnerAnswerRow.answer_text : null,
+    });
+  } catch (err: any) {
+    console.error('Submit answer error:', err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Marathon mode: Unlock next question right now
+questionsRouter.post('/marathon', (req: Request, res: Response) => {
+  try {
+    const { userId } = req.body;
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+    if (!user || !user.pair_id) {
+      return res.status(400).json({ ok: false, error: 'Пользователь не в паре' });
+    }
+
+    db.prepare('UPDATE pairs SET current_question_index = current_question_index + 1 WHERE id = ?')
+      .run(user.pair_id);
+
+    res.json({ ok: true, message: 'Следующий вопрос успешно открыт!' });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Custom secret question from user
+questionsRouter.post('/custom', async (req: Request, res: Response) => {
+  try {
+    const { userId, questionText } = req.body;
+    if (!userId || !questionText?.trim()) {
+      return res.status(400).json({ ok: false, error: 'Вопрос не может быть пустым' });
+    }
+
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+    if (!user || !user.pair_id) {
+      return res.status(400).json({ ok: false, error: 'Пользователь не в паре' });
+    }
+
+    db.prepare(`
+      INSERT INTO custom_questions (pair_id, creator_user_id, question_text, status)
+      VALUES (?, ?, ?, 'active')
+    `).run(user.pair_id, user.id, questionText.trim());
+
+    const pair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(user.pair_id) as any;
+    const partnerId = pair.user1_id === user.id ? pair.user2_id : pair.user1_id;
+
+    if (partnerId) {
+      await sendTelegramNotification(
+        partnerId,
+        `💌 <b>Секретный вопрос!</b>\n\n${user.first_name} задал(а) тебе личный кастомный вопрос со слепым ответом! Зайди в приложение, чтобы ответить! 🔒`
+      );
+    }
+
+    res.json({ ok: true, message: 'Секретный вопрос отправлен!' });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Archive (Книга воспоминаний)
+questionsRouter.get('/archive', (req: Request, res: Response) => {
+  try {
+    const userId = Number(req.query.userId);
+    const search = (req.query.q as string) || '';
+    const packFilter = (req.query.pack as string) || '';
+
+    if (!userId) {
+      return res.status(400).json({ ok: false, error: 'userId is required' });
+    }
+
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+    if (!user || !user.pair_id) {
+      return res.json({ ok: true, items: [] });
+    }
+
+    const pair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(user.pair_id) as any;
+    if (!pair) {
+      return res.json({ ok: true, items: [] });
+    }
+
+    const partnerId = pair.user1_id === user.id ? pair.user2_id : pair.user1_id;
+
+    // Get all answered questions for this pair
+    const rows = db.prepare(`
+      SELECT 
+        q.id as question_id,
+        q.pack_id,
+        q.question_text,
+        p.title as pack_title,
+        p.icon as pack_icon,
+        a1.answer_text as my_answer,
+        a1.created_at as my_answer_date,
+        a2.answer_text as partner_answer,
+        a2.created_at as partner_answer_date
+      FROM questions q
+      JOIN question_packs p ON q.pack_id = p.id
+      LEFT JOIN answers a1 ON a1.question_id = q.id AND a1.pair_id = ? AND a1.user_id = ?
+      LEFT JOIN answers a2 ON a2.question_id = q.id AND a2.pair_id = ? AND a2.user_id = ?
+      WHERE a1.id IS NOT NULL OR a2.id IS NOT NULL
+      ORDER BY COALESCE(a1.created_at, a2.created_at) DESC
+    `).all(pair.id, user.id, pair.id, partnerId || -1) as any[];
+
+    // Filter by search and pack if provided
+    let filtered = rows;
+    if (packFilter && packFilter !== 'all') {
+      filtered = filtered.filter(item => item.pack_id === packFilter);
+    }
+    if (search.trim()) {
+      const qLower = search.toLowerCase();
+      filtered = filtered.filter(
+        item =>
+          item.question_text.toLowerCase().includes(qLower) ||
+          (item.my_answer && item.my_answer.toLowerCase().includes(qLower)) ||
+          (item.partner_answer && item.partner_answer.toLowerCase().includes(qLower))
+      );
+    }
+
+    res.json({
+      ok: true,
+      items: filtered,
+    });
+  } catch (err: any) {
+    console.error('Archive query error:', err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
