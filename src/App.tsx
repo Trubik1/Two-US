@@ -15,6 +15,9 @@ import { DevToolbar } from './components/DevToolbar.js';
 import { Avatar } from './components/Avatar.js';
 import { StyleSwitcher, DesignStyle } from './components/StyleSwitcher.js';
 
+import { formatRelationshipDuration } from './utils/date.js';
+import { Calendar, Edit3, Check } from 'lucide-react';
+
 export const App: React.FC = () => {
   // User & Pair state
   const [user, setUser] = useState<User | null>(null);
@@ -76,6 +79,15 @@ export const App: React.FC = () => {
   const [isPairModalOpen, setIsPairModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isCustomQuestionOpen, setIsCustomQuestionOpen] = useState(false);
+  const [isEditingDate, setIsEditingDate] = useState(false);
+  const [startDateInput, setStartDateInput] = useState('');
+  const [isSavingDate, setIsSavingDate] = useState(false);
+
+  useEffect(() => {
+    if (pair?.relationship_start_date) {
+      setStartDateInput(pair.relationship_start_date);
+    }
+  }, [pair?.relationship_start_date]);
 
   // Initialize theme from TG or storage
   useEffect(() => {
@@ -427,14 +439,77 @@ export const App: React.FC = () => {
                         photoUrl={partner?.photo_url}
                         size="lg"
                       />
-                      <div className="ml-1">
-                        <div className="font-semibold text-sm text-white">
+                      <div className="ml-1 min-w-0">
+                        <div className="font-semibold text-sm text-white truncate">
                           {user.first_name} и {partner?.first_name || 'Партнер'}
                         </div>
                         <div className="text-xs text-neutral-300 font-medium mt-0.5">
-                          {todayData?.daysTogether || 1} дн. вместе
+                          {formatRelationshipDuration(pair?.relationship_start_date, todayData?.daysTogether || 1)}
                         </div>
                       </div>
+                    </div>
+
+                    {/* Anniversary / Relationship Date Card */}
+                    <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-col gap-2.5">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-xs font-medium text-neutral-300">
+                          <Calendar className="w-4 h-4 text-neutral-400" />
+                          <span>Начало отношений</span>
+                        </div>
+                        <button
+                          onClick={() => setIsEditingDate((v) => !v)}
+                          className="text-xs text-neutral-400 hover:text-white flex items-center gap-1 transition-colors"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>{isEditingDate ? 'Отмена' : 'Изменить'}</span>
+                        </button>
+                      </div>
+
+                      {isEditingDate ? (
+                        <div className="flex items-center gap-2 pt-1">
+                          <input
+                            type="date"
+                            value={startDateInput}
+                            max={new Date().toISOString().split('T')[0]}
+                            onChange={(e) => setStartDateInput(e.target.value)}
+                            className="flex-1 bg-black/60 border border-white/20 rounded-xl px-3 py-1.5 text-xs text-white focus:border-white/50 outline-none"
+                          />
+                          <button
+                            disabled={isSavingDate || !startDateInput}
+                            onClick={async () => {
+                              if (!pair) return;
+                              setIsSavingDate(true);
+                              tg.haptic.impact('medium');
+                              try {
+                                await api.updateRelationshipDate(pair.id, startDateInput);
+                                setPair((prev) => (prev ? { ...prev, relationship_start_date: startDateInput } : null));
+                                setIsEditingDate(false);
+                                tg.haptic.notification('success');
+                              } finally {
+                                setIsSavingDate(false);
+                              }
+                            }}
+                            className="px-3 py-1.5 bg-white text-black text-xs font-semibold rounded-xl flex items-center gap-1 hover:bg-neutral-200 transition-colors disabled:opacity-50"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>{isSavingDate ? '...' : 'Сохранить'}</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="text-xs text-neutral-400">
+                          {pair?.relationship_start_date ? (
+                            <span>
+                              {new Date(pair.relationship_start_date).toLocaleDateString('ru-RU', {
+                                day: 'numeric',
+                                month: 'long',
+                                year: 'numeric',
+                              })}
+                            </span>
+                          ) : (
+                            <span className="text-neutral-500 italic">Дата не указана (нажмите «Изменить»)</span>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <button

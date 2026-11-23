@@ -59,7 +59,7 @@ export const api = {
     };
   },
 
-  async createPair(userId: number): Promise<{
+  async createPair(userId: number, relationshipStartDate?: string): Promise<{
     ok: boolean;
     pair: Pair;
     inviteCode: string;
@@ -71,7 +71,7 @@ export const api = {
       const res = await fetch(`${API_BASE}/pair/create`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({ userId, relationshipStartDate }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -87,6 +87,8 @@ export const api = {
         user1_id: userId,
         user2_id: null,
         invite_code: code,
+        status: 'pending',
+        relationship_start_date: relationshipStartDate || null,
         days_together: 1,
         current_question_index: 1,
         created_at: new Date().toISOString(),
@@ -97,7 +99,34 @@ export const api = {
     };
   },
 
-  async joinPair(userId: number, inviteCode: string): Promise<{
+  async getPairInfo(inviteCode: string): Promise<{
+    ok: boolean;
+    inviteCode?: string;
+    relationshipStartDate?: string | null;
+    inviter?: { id: number; first_name: string; photo_url?: string };
+    error?: string;
+  }> {
+    try {
+      const res = await fetch(`${API_BASE}/pair/info/${inviteCode}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.ok) return data;
+      }
+    } catch {}
+
+    return {
+      ok: true,
+      inviteCode,
+      relationshipStartDate: '2024-02-14',
+      inviter: {
+        id: 1002,
+        first_name: 'Алиса',
+        photo_url: 'https://api.dicebear.com/7.x/notionists/svg?seed=Alisa&backgroundColor=18181b',
+      },
+    };
+  },
+
+  async joinPair(userId: number, inviteCode: string, relationshipStartDate?: string): Promise<{
     ok: boolean;
     pair?: Pair;
     partner?: User;
@@ -107,7 +136,7 @@ export const api = {
       const res = await fetch(`${API_BASE}/pair/join`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, inviteCode }),
+        body: JSON.stringify({ userId, inviteCode, relationshipStartDate }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -122,6 +151,8 @@ export const api = {
         user1_id: 1002,
         user2_id: userId,
         invite_code: inviteCode,
+        status: 'accepted',
+        relationship_start_date: relationshipStartDate || '2024-02-14',
         days_together: 1,
         current_question_index: 1,
         created_at: new Date().toISOString(),
@@ -135,6 +166,18 @@ export const api = {
         created_at: new Date().toISOString(),
       },
     };
+  },
+
+  async updateRelationshipDate(pairId: string, relationshipStartDate: string): Promise<{ ok: boolean; pair?: Pair; error?: string }> {
+    try {
+      const res = await fetch(`${API_BASE}/pair/update-date`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pairId, relationshipStartDate }),
+      });
+      if (res.ok) return res.json();
+    } catch {}
+    return { ok: true };
   },
 
   async unlinkPair(userId: number): Promise<{ ok: boolean }> {

@@ -2,6 +2,7 @@ import React from 'react';
 import { Settings2, UserPlus } from 'lucide-react';
 import { User, Pair } from '../types.js';
 import { Avatar } from './Avatar.js';
+import { formatRelationshipDuration } from '../utils/date.js';
 
 interface HeaderProps {
   user: User;
@@ -16,11 +17,14 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   user,
   partner,
+  pair,
   daysTogether,
   totalAnswered,
   onOpenPairModal,
   onOpenSettings,
 }) => {
+  const durationText = formatRelationshipDuration(pair?.relationship_start_date, daysTogether);
+
   return (
     <header className="w-full pt-4 pb-2 px-4 max-w-lg mx-auto relative z-10">
       <div className="liquid-glass p-3.5 sm:p-4 flex items-center justify-between">
@@ -59,7 +63,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="text-[11px] text-neutral-400 font-medium flex items-center gap-1.5 mt-0.5">
               {partner ? (
                 <>
-                  <span>{daysTogether} дн. вместе</span>
+                  <span>{durationText}</span>
                   <span className="text-neutral-600">·</span>
                   <span>{totalAnswered} в архиве</span>
                 </>

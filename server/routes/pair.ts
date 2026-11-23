@@ -11,9 +11,33 @@ function generateInviteCode(): string {
   return crypto.randomBytes(4).toString('hex').slice(0, 6).toUpperCase();
 }
 
+// 1. Get invite preview info before joining
+pairRouter.get('/info/:code', (req: Request, res: Response) => {
+  try {
+    const rawCode = String(req.params.code || '').trim().toUpperCase().replace(/^PAIR_/, '');
+    const pair = db.prepare('SELECT * FROM pairs WHERE UPPER(invite_code) = ?').get(rawCode) as any;
+
+    if (!pair) {
+      return res.status(404).json({ ok: false, error: 'Код пары не найден' });
+    }
+
+    const inviter = db.prepare('SELECT id, first_name, last_name, username, photo_url FROM users WHERE id = ?').get(pair.user1_id) as any;
+
+    res.json({
+      ok: true,
+      inviteCode: pair.invite_code,
+      relationshipStartDate: pair.relationship_start_date || null,
+      inviter: inviter || { id: pair.user1_id, first_name: 'Партнёр' },
+    });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// 2. Create pair
 pairRouter.post('/create', (req: Request, res: Response) => {
   try {
-    const { userId } = req.body;
+    const { userId, relationshipStartDate } = req.body;
     if (!userId) {
       return res.status(400).json({ ok: false, error: 'User ID is required' });
     }
@@ -27,6 +51,10 @@ pairRouter.post('/create', (req: Request, res: Response) => {
     if (user.pair_id) {
       const existingPair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(user.pair_id) as any;
       if (existingPair) {
+        if (relationshipStartDate && existingPair.relationship_start_date !== relationshipStartDate) {
+          db.prepare('UPDATE pairs SET relationship_start_date = ? WHERE id = ?').run(relationshipStartDate, existingPair.id);
+          existingPair.relationship_start_date = relationshipStartDate;
+        }
         const botUsername = config.telegramBotUsername.replace('@', '');
         return res.json({
           ok: true,
@@ -42,9 +70,9 @@ pairRouter.post('/create', (req: Request, res: Response) => {
     const inviteCode = generateInviteCode();
 
     db.prepare(`
-      INSERT INTO pairs (id, user1_id, invite_code, days_together, current_question_index)
-      VALUES (?, ?, ?, 1, 1)
-    `).run(pairId, userId, inviteCode);
+      INSERT INTO pairs (id, user1_id, invite_code, status, relationship_start_date, days_together, current_question_index)
+      VALUES (?, ?, ?, 'pending', ?, 1, 1)
+    `).run(pairId, userId, inviteCode, relationshipStartDate || null);
 
     db.prepare('UPDATE users SET pair_id = ? WHERE id = ?').run(pairId, userId);
 
@@ -64,9 +92,10 @@ pairRouter.post('/create', (req: Request, res: Response) => {
   }
 });
 
+// 3. Join pair with mutual consent
 pairRouter.post('/join', async (req: Request, res: Response) => {
   try {
-    const { userId, inviteCode } = req.body;
+    const { userId, inviteCode, relationshipStartDate } = req.body;
     if (!userId || !inviteCode) {
       return res.status(400).json({ ok: false, error: 'User ID and inviteCode are required' });
     }
@@ -86,8 +115,15 @@ pairRouter.post('/join', async (req: Request, res: Response) => {
       return res.status(400).json({ ok: false, error: 'К этой паре уже подключен другой партнер' });
     }
 
-    // Link user2
-    db.prepare('UPDATE pairs SET user2_id = ? WHERE id = ?').run(Number(userId), pair.id);
+    const finalStartDate = relationshipStartDate || pair.relationship_start_date || null;
+
+    // Link user2 and mark status as accepted
+    db.prepare(`
+      UPDATE pairs 
+      SET user2_id = ?, status = 'accepted', relationship_start_date = ? 
+      WHERE id = ?
+    `).run(Number(userId), finalStartDate, pair.id);
+
     db.prepare('UPDATE users SET pair_id = ? WHERE id = ?').run(pair.id, Number(userId));
 
     const updatedPair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(pair.id) as any;
@@ -97,7 +133,17 @@ pairRouter.post('/join', async (req: Request, res: Response) => {
     // Send push notification to user1
     await sendTelegramNotification(
       pair.user1_id,
-      `❤️ <b>Ваша пара соединена!</b>\n\n${currentUser.first_name} присоединился(лась) к вашему общему пространству в «Двое: Вопрос Дня».\n\nЗаходите ответить на первый вопрос дня! 💌`
+      `💖 <b>Поздравляем! Ваша пара подтверждена!</b>\n\n${currentUser.first_name} принял(а) приглашение. Теперь у вас общее пространство вопросов дня со слепыми ответами 🔒✨`,
+      {
+        inline_keyboard: [
+          [
+            {
+              text: '✨ Открыть Two Us',
+              web_app: { url: config.appUrl },
+            },
+          ],
+        ],
+      }
     );
 
     res.json({
@@ -111,16 +157,54 @@ pairRouter.post('/join', async (req: Request, res: Response) => {
   }
 });
 
-// Demo / Dev helper to reset or unlink pair
+// 4. Update relationship start date
+pairRouter.post('/update-date', (req: Request, res: Response) => {
+  try {
+    const { pairId, relationshipStartDate } = req.body;
+    if (!pairId || !relationshipStartDate) {
+      return res.status(400).json({ ok: false, error: 'pairId and relationshipStartDate are required' });
+    }
+
+    db.prepare('UPDATE pairs SET relationship_start_date = ? WHERE id = ?').run(relationshipStartDate, pairId);
+    const updatedPair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(pairId) as any;
+
+    res.json({ ok: true, pair: updatedPair });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// 5. Unlink pair
 pairRouter.post('/unlink', (req: Request, res: Response) => {
   try {
     const { userId } = req.body;
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
-    if (user && user.pair_id) {
-      db.prepare('UPDATE users SET pair_id = NULL WHERE pair_id = ?').run(user.pair_id);
-      db.prepare('DELETE FROM pairs WHERE id = ?').run(user.pair_id);
+    if (!userId) {
+      return res.status(400).json({ ok: false, error: 'userId is required' });
     }
-    res.json({ ok: true });
+
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+    if (!user || !user.pair_id) {
+      return res.status(404).json({ ok: false, error: 'User is not in a pair' });
+    }
+
+    const pairId = user.pair_id;
+    const pair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(pairId) as any;
+
+    if (pair) {
+      const otherUserId = pair.user1_id === userId ? pair.user2_id : pair.user1_id;
+      if (otherUserId) {
+        db.prepare('UPDATE users SET pair_id = NULL WHERE id = ?').run(otherUserId);
+        sendTelegramNotification(
+          otherUserId,
+          '⚠️ Ваш партнер отключил совместное пространство пары.'
+        );
+      }
+      db.prepare('DELETE FROM pairs WHERE id = ?').run(pairId);
+    }
+
+    db.prepare('UPDATE users SET pair_id = NULL WHERE id = ?').run(userId);
+
+    res.json({ ok: true, message: 'Пара успешно расформирована' });
   } catch (err: any) {
     res.status(500).json({ ok: false, error: err.message });
   }

@@ -13,6 +13,8 @@ export interface Pair {
   user1_id: number;
   user2_id?: number | null;
   invite_code: string;
+  status?: 'pending' | 'accepted';
+  relationship_start_date?: string | null;
   days_together: number;
   current_question_index: number;
   created_at: string;

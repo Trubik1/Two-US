@@ -42,8 +42,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   const activeIndex = Math.max(0, tabs.findIndex((t) => t.id === currentTab));
 
   return (
-    <div className="fixed bottom-6 inset-x-0 mx-auto max-w-sm z-40 px-4 pointer-events-none">
-      <nav className="liquid-glass-dock relative p-1 pointer-events-auto overflow-hidden">
+    <div className="fixed bottom-6 inset-x-0 mx-auto max-w-sm z-40 px-5 pointer-events-none">
+      <nav className="liquid-glass-dock relative px-1.5 py-1 pointer-events-auto overflow-hidden">
         <div className="relative grid grid-cols-4 w-full items-center">
           {/* Animated Sliding Liquid Glass Pill */}
           <div
