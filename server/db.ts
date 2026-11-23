@@ -108,9 +108,15 @@ function seedDefaultData() {
     return;
   }
 
-  // Clear previous sample questions to seed full rich catalog
-  db.exec('DELETE FROM questions;');
-  db.exec('DELETE FROM question_packs;');
+  // Safely clean up and reseed full catalog
+  db.exec('PRAGMA foreign_keys = OFF;');
+  try {
+    db.exec('DELETE FROM answers;');
+    db.exec('DELETE FROM questions;');
+    db.exec('DELETE FROM question_packs;');
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON;');
+  }
 
   const insertPack = db.prepare(`
     INSERT INTO question_packs (id, title, description, price_stars, icon, category, badge, is_active)
