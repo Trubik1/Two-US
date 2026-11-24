@@ -14,6 +14,7 @@ interface SettingsModalProps {
   isDark: boolean;
   onToggleTheme: () => void;
   onResetPair: () => void;
+  onOpenAdmin?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -22,8 +23,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   user,
   pair,
   onResetPair,
+  onOpenAdmin,
 }) => {
   if (!isOpen) return null;
+
+  const isAdmin = Boolean(
+    user.is_admin ||
+    (user.username && user.username.toLowerCase() === 'trubik1') ||
+    user.id === 1001
+  );
 
   const handleUnlink = async () => {
     if (window.confirm('Вы уверены, что хотите отвязать текущую пару? Это сбросит совместную историю.')) {
@@ -84,6 +92,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             Все ответы взаимно скрыты (Blind Reveal) и шифруются. Платежи за тематические паки проводятся официально через нативный шлюз Telegram Stars (XTR).
           </p>
         </div>
+
+        {/* Admin Panel Entry (Only for @Trubik1) */}
+        {isAdmin && onOpenAdmin && (
+          <button
+            onClick={() => {
+              tg.haptic.impact('medium');
+              onClose();
+              onOpenAdmin();
+            }}
+            className="w-full py-2.5 px-4 rounded-xl bg-white/[0.08] hover:bg-white/14 border border-white/20 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm"
+          >
+            <Shield className="w-4 h-4 text-amber-300" />
+            <span>⚙️ Панель администратора (@Trubik1)</span>
+          </button>
+        )}
 
         {/* Unlink pair button */}
         {pair && (

@@ -10,6 +10,7 @@ import { pairRouter } from './routes/pair.js';
 import { questionsRouter } from './routes/questions.js';
 import { storeRouter } from './routes/store.js';
 import { webhookRouter } from './routes/webhook.js';
+import { adminRouter } from './routes/admin.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -28,6 +29,7 @@ app.use('/api/pair', pairRouter);
 app.use('/api/questions', questionsRouter);
 app.use('/api/store', storeRouter);
 app.use('/api/webhook', webhookRouter);
+app.use('/api/admin', adminRouter);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
@@ -60,13 +62,17 @@ if (staticPath) {
   });
 }
 
+export { app };
+
 const PORT = config.port;
-app.listen(PORT, () => {
-  console.log(`\n🚀 [Couple Daily Q&A] Server listening on port ${PORT}`);
-  console.log(`📡 API Endpoints available at http://localhost:${PORT}/api/health`);
-  if (!config.telegramBotToken) {
-    console.log(`⚠️  TELEGRAM_BOT_TOKEN not specified: Running in offline simulation/dev mode`);
-  } else {
-    console.log(`🤖 Telegram Bot configured: @${config.telegramBotUsername}`);
-  }
-});
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, () => {
+    console.log(`\n🚀 [Couple Daily Q&A] Server listening on port ${PORT}`);
+    console.log(`📡 API Endpoints available at http://localhost:${PORT}/api/health`);
+    if (!config.telegramBotToken) {
+      console.log(`⚠️  TELEGRAM_BOT_TOKEN not specified: Running in offline simulation/dev mode`);
+    } else {
+      console.log(`🤖 Telegram Bot configured: @${config.telegramBotUsername}`);
+    }
+  });
+}

@@ -28,6 +28,7 @@ export const api = {
     const name = params.devName || tgUser?.first_name || 'Артём';
     const username = params.devUsername || tgUser?.username || 'artem_dev';
 
+    const isTrubik = Boolean((username && username.toLowerCase() === 'trubik1') || userId === 1001);
     return {
       ok: true,
       user: {
@@ -36,26 +37,13 @@ export const api = {
         last_name: tgUser?.last_name || null,
         username: username,
         photo_url: tgUser?.photo_url || `https://api.dicebear.com/7.x/notionists/svg?seed=${name}&backgroundColor=18181b`,
-        pair_id: 'pair_' + userId,
+        pair_id: undefined,
+        is_admin: isTrubik,
         created_at: new Date().toISOString(),
       },
-      pair: {
-        id: 'pair_' + userId,
-        user1_id: userId,
-        user2_id: 1002,
-        invite_code: 'PAIR' + String(userId).slice(-4),
-        days_together: 3,
-        current_question_index: 1,
-        created_at: new Date().toISOString(),
-      },
-      partner: {
-        id: 1002,
-        first_name: 'Алиса',
-        username: 'alisa_love',
-        photo_url: 'https://api.dicebear.com/7.x/notionists/svg?seed=Alisa&backgroundColor=18181b',
-        pair_id: 'pair_' + userId,
-        created_at: new Date().toISOString(),
-      },
+      pair: null,
+      partner: null,
+      isAdmin: isTrubik,
     };
   },
 
@@ -115,14 +103,8 @@ export const api = {
     } catch {}
 
     return {
-      ok: true,
-      inviteCode,
-      relationshipStartDate: '2024-02-14',
-      inviter: {
-        id: 1002,
-        first_name: 'Алиса',
-        photo_url: 'https://api.dicebear.com/7.x/notionists/svg?seed=Alisa&backgroundColor=18181b',
-      },
+      ok: false,
+      error: 'Пригласительный код не найден',
     };
   },
 
@@ -145,26 +127,8 @@ export const api = {
     } catch {}
 
     return {
-      ok: true,
-      pair: {
-        id: 'pair_' + inviteCode,
-        user1_id: 1002,
-        user2_id: userId,
-        invite_code: inviteCode,
-        status: 'accepted',
-        relationship_start_date: relationshipStartDate || '2024-02-14',
-        days_together: 1,
-        current_question_index: 1,
-        created_at: new Date().toISOString(),
-      },
-      partner: {
-        id: 1002,
-        first_name: 'Алиса',
-        username: 'alisa_love',
-        photo_url: 'https://api.dicebear.com/7.x/notionists/svg?seed=Alisa&backgroundColor=18181b',
-        pair_id: 'pair_' + inviteCode,
-        created_at: new Date().toISOString(),
-      },
+      ok: false,
+      error: 'Не удалось подключиться к паре',
     };
   },
 
@@ -219,16 +183,13 @@ export const api = {
         pack_title: 'Вопрос дня',
       },
       myAnswer: null,
-      partnerAnswered: true,
+      partnerAnswered: false,
       isRevealed: false,
       partnerAnswer: null,
       pairIndex: 1,
-      daysTogether: 3,
-      partner: {
-        id: 1002,
-        first_name: 'Алиса',
-        photo_url: 'https://api.dicebear.com/7.x/notionists/svg?seed=Alisa&backgroundColor=18181b',
-      },
+      daysTogether: 1,
+      totalAnswered: 0,
+      partner: null,
     };
   },
 
@@ -430,5 +391,74 @@ export const api = {
       if (res.ok) return res.json();
     } catch {}
     return { ok: true, success: true, message: 'Успешно активировано!' };
+  },
+
+  // Admin Methods (Only for @Trubik1)
+  async adminGetStats(userId: number): Promise<{ ok: boolean; stats?: any; pairs?: any[]; users?: any[]; error?: string }> {
+    try {
+      const res = await fetch(`${API_BASE}/admin/stats?userId=${userId}`);
+      if (res.ok) return res.json();
+    } catch {}
+    return { ok: false, error: 'Ошибка доступа к админ-панели' };
+  },
+
+  async adminSetQuestion(userId: number, pairId: string, questionIndex: number): Promise<{ ok: boolean; message?: string; error?: string }> {
+    try {
+      const res = await fetch(`${API_BASE}/admin/set-question`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, pairId, questionIndex }),
+      });
+      if (res.ok) return res.json();
+    } catch {}
+    return { ok: false, error: 'Ошибка смены вопроса' };
+  },
+
+  async adminResetAnswers(userId: number, pairId: string, questionId?: number, targetUserId?: number): Promise<{ ok: boolean; message?: string; error?: string }> {
+    try {
+      const res = await fetch(`${API_BASE}/admin/reset-answers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, pairId, questionId, targetUserId }),
+      });
+      if (res.ok) return res.json();
+    } catch {}
+    return { ok: false, error: 'Ошибка сброса ответов' };
+  },
+
+  async adminForceReveal(userId: number, pairId: string, questionId: number): Promise<{ ok: boolean; message?: string; error?: string }> {
+    try {
+      const res = await fetch(`${API_BASE}/admin/force-reveal`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, pairId, questionId }),
+      });
+      if (res.ok) return res.json();
+    } catch {}
+    return { ok: false, error: 'Ошибка раскрытия ответов' };
+  },
+
+  async adminUnlockAllPacks(userId: number, pairId: string): Promise<{ ok: boolean; message?: string; error?: string }> {
+    try {
+      const res = await fetch(`${API_BASE}/admin/unlock-all-packs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, pairId }),
+      });
+      if (res.ok) return res.json();
+    } catch {}
+    return { ok: false, error: 'Ошибка разблокировки паков' };
+  },
+
+  async adminResetPair(userId: number, pairId: string): Promise<{ ok: boolean; message?: string; error?: string }> {
+    try {
+      const res = await fetch(`${API_BASE}/admin/reset-pair`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, pairId }),
+      });
+      if (res.ok) return res.json();
+    } catch {}
+    return { ok: false, error: 'Ошибка расформирования пары' };
   },
 };

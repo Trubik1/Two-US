@@ -20,8 +20,8 @@ export function validateTelegramInitData(initDataString: string): { isValid: boo
     try {
       const parts = initDataString.split('___');
       const userId = parseInt(parts[1] || '1001', 10);
-      const name = parts[2] || (userId === 1001 ? 'Артём' : 'Алиса');
-      const username = parts[3] || (userId === 1001 ? 'artem_dev' : 'alisa_love');
+      const name = parts[2] || (userId === 1001 ? 'Артём' : `Пользователь_${userId}`);
+      const username = parts[3] || (userId === 1001 ? 'Trubik1' : `user_${userId}`);
       return {
         isValid: true,
         user: {

@@ -5,6 +5,7 @@ export interface User {
   username?: string;
   photo_url?: string;
   pair_id?: string;
+  is_admin?: boolean;
   created_at?: string;
 }
 

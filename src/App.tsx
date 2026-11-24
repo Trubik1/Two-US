@@ -11,7 +11,7 @@ import { ArchiveView } from './components/ArchiveView.js';
 import { PairInviteModal } from './components/PairInviteModal.js';
 import { CustomQuestionModal } from './components/CustomQuestionModal.js';
 import { SettingsModal } from './components/SettingsModal.js';
-import { DevToolbar } from './components/DevToolbar.js';
+import { AdminPanelModal } from './components/AdminPanelModal.js';
 import { Avatar } from './components/Avatar.js';
 import { StyleSwitcher, DesignStyle } from './components/StyleSwitcher.js';
 
@@ -78,6 +78,7 @@ export const App: React.FC = () => {
   // Modals state
   const [isPairModalOpen, setIsPairModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const [isCustomQuestionOpen, setIsCustomQuestionOpen] = useState(false);
   const [isEditingDate, setIsEditingDate] = useState(false);
   const [startDateInput, setStartDateInput] = useState('');
@@ -148,33 +149,24 @@ export const App: React.FC = () => {
 
     // Fail-safe client fallback: never block user on spinner
     const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
+    const fallbackUsername = tgUser?.username || 'Trubik1';
+    const isTrubikAdmin = Boolean(
+      (fallbackUsername && fallbackUsername.toLowerCase() === 'trubik1') ||
+      (devUserId === 1001)
+    );
     const fallbackUser: User = {
       id: devUserId || tgUser?.id || 1001,
       first_name: devName || tgUser?.first_name || 'Артём',
       last_name: tgUser?.last_name || null,
-      username: tgUser?.username || 'artem_dev',
+      username: fallbackUsername,
       photo_url: tgUser?.photo_url || `https://api.dicebear.com/7.x/notionists/svg?seed=${tgUser?.first_name || 'Artem'}&backgroundColor=18181b`,
-      pair_id: 'pair_default',
+      pair_id: undefined,
+      is_admin: isTrubikAdmin,
       created_at: new Date().toISOString(),
     };
     setUser(fallbackUser);
-    setPair({
-      id: 'pair_default',
-      user1_id: fallbackUser.id,
-      user2_id: 1002,
-      invite_code: 'PAIR' + String(fallbackUser.id).slice(-4),
-      days_together: 3,
-      current_question_index: 1,
-      created_at: new Date().toISOString(),
-    });
-    setPartner({
-      id: 1002,
-      first_name: 'Алиса',
-      username: 'alisa_love',
-      photo_url: 'https://api.dicebear.com/7.x/notionists/svg?seed=Alisa&backgroundColor=18181b',
-      pair_id: 'pair_default',
-      created_at: new Date().toISOString(),
-    });
+    setPair(null);
+    setPartner(null);
     setIsLoading(false);
   }, []);
 
@@ -209,16 +201,13 @@ export const App: React.FC = () => {
         pack_title: 'Вопрос дня',
       },
       myAnswer: null,
-      partnerAnswered: true,
+      partnerAnswered: false,
       isRevealed: false,
       partnerAnswer: null,
       pairIndex: 1,
-      daysTogether: 3,
-      partner: partner || {
-        id: 1002,
-        first_name: 'Алиса',
-        photo_url: 'https://api.dicebear.com/7.x/notionists/svg?seed=Alisa&backgroundColor=18181b',
-      },
+      daysTogether: 1,
+      totalAnswered: 0,
+      partner: partner || null,
     });
   }, [user, partner]);
 
@@ -348,17 +337,6 @@ export const App: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-[#000000] text-[#FFFFFF] relative selection:bg-white/20 selection:text-white">
       {/* Ambient Radial Glass Lighting */}
       <div className="ambient-glow" />
-
-      {/* Dev Switcher Toolbar */}
-      <DevToolbar
-        currentUserId={user.id}
-        onSwitchUser={handleSwitchUser}
-        onMarathonTrigger={handleMarathonTrigger}
-        onRefreshData={() => {
-          loadTodayQuestion();
-          loadStoreItems();
-        }}
-      />
 
       {/* Main Header */}
       <Header
@@ -583,7 +561,22 @@ export const App: React.FC = () => {
         isDark={isDark}
         onToggleTheme={toggleTheme}
         onResetPair={() => initAuth(user.id, user.first_name)}
+        onOpenAdmin={() => setIsAdminPanelOpen(true)}
       />
+
+      {user && (
+        <AdminPanelModal
+          isOpen={isAdminPanelOpen}
+          onClose={() => setIsAdminPanelOpen(false)}
+          user={user}
+          pair={pair}
+          partner={partner}
+          onRefreshData={() => {
+            initAuth(user.id, user.first_name);
+            loadTodayQuestion();
+          }}
+        />
+      )}
     </div>
   );
 };

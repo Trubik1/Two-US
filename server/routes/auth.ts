@@ -79,11 +79,20 @@ authRouter.post('/', (req: Request, res: Response) => {
       }
     }
 
+    const isAdmin = Boolean(
+      (user.username && user.username.toLowerCase() === 'trubik1') ||
+      user.id === 1001
+    );
+
     res.json({
       ok: true,
-      user,
+      user: {
+        ...user,
+        is_admin: isAdmin,
+      },
       pair,
       partner,
+      isAdmin,
     });
   } catch (err: any) {
     console.error('Auth route error:', err);
