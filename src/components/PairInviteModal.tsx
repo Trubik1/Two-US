@@ -31,8 +31,8 @@ export const PairInviteModal: React.FC<PairInviteModalProps> = ({
   if (!isOpen) return null;
 
   const inviteCode = pair?.invite_code || '';
-  const botUsername = 'CoupleDailyQABot';
-  const inviteUrl = `https://t.me/${botUsername}?start=pair_${inviteCode}`;
+  const botUsername = 'two_us_bot';
+  const inviteUrl = `https://t.me/${botUsername}?startapp=pair_${inviteCode}`;
 
   const handleCopy = () => {
     tg.haptic.impact('light');
@@ -45,7 +45,7 @@ export const PairInviteModal: React.FC<PairInviteModalProps> = ({
     tg.haptic.impact('medium');
     tg.shareInvite(
       inviteUrl,
-      'Привет! Приглашаю в «Двое: Вопрос Дня». Будем отвечать на один вопрос каждый вечер со слепыми ответами.'
+      `Привет! Присоединяйся ко мне в Two Us 💕 Будем каждый вечер отвечать на один вопрос со слепыми ответами. Код нашей пары: ${inviteCode}`
     );
   };
 

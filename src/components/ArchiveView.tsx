@@ -93,8 +93,10 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({ user, partner }) => {
             { id: 'all', label: 'Все темы' },
             { id: 'daily_free', label: 'Вопрос дня' },
             { id: 'spicy_18', label: '18+ и близость' },
-            { id: 'future_money', label: 'Планы и ценности' },
-            { id: 'distance', label: 'На расстоянии' },
+            { id: 'psychology_deep', label: 'Психология' },
+            { id: 'future_values', label: 'Планы и будущее' },
+            { id: 'memories_early', label: 'Первые свидания' },
+            { id: 'fun_quirks', label: 'Быт и юмор' },
           ].map((pill) => (
             <button
               key={pill.id}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Flame, Compass, Send, Zap, Lock, Sparkles, Check, Star } from 'lucide-react';
+import { Flame, Compass, Send, Zap, Lock, Sparkles, Check, Star, HeartHandshake, History, Smile } from 'lucide-react';
 import { StoreItem, User } from '../types.js';
 import { api } from '../api.js';
 import { tg } from '../utils/telegram.js';
@@ -27,6 +27,12 @@ export const StoreView: React.FC<StoreViewProps> = ({
         return <Flame className="w-5 h-5 text-neutral-200" strokeWidth={1.5} />;
       case 'Compass':
         return <Compass className="w-5 h-5 text-neutral-200" strokeWidth={1.5} />;
+      case 'HeartHandshake':
+        return <HeartHandshake className="w-5 h-5 text-neutral-200" strokeWidth={1.5} />;
+      case 'History':
+        return <History className="w-5 h-5 text-neutral-200" strokeWidth={1.5} />;
+      case 'Smile':
+        return <Smile className="w-5 h-5 text-neutral-200" strokeWidth={1.5} />;
       case 'Send':
         return <Send className="w-5 h-5 text-neutral-200" strokeWidth={1.5} />;
       case 'Zap':

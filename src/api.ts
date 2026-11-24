@@ -180,6 +180,14 @@ export const api = {
     return { ok: true };
   },
 
+  async checkPairStatus(pairId: string): Promise<{ ok: boolean; isPaired?: boolean; status?: string; partner?: User; pair?: Pair }> {
+    try {
+      const res = await fetch(`${API_BASE}/pair/status/${pairId}`);
+      if (res.ok) return res.json();
+    } catch {}
+    return { ok: false };
+  },
+
   async unlinkPair(userId: number): Promise<{ ok: boolean }> {
     try {
       const res = await fetch(`${API_BASE}/pair/unlink`, {

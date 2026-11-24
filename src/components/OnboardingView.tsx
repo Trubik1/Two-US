@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Heart, Share2, Copy, Check, ArrowRight, Calendar, ShieldCheck, Sparkles, AlertCircle } from 'lucide-react';
+import { Heart, Share2, Copy, Check, ArrowRight, Calendar, ShieldCheck, Sparkles, AlertCircle, RefreshCw } from 'lucide-react';
 import { User, Pair } from '../types.js';
 import { api } from '../api.js';
 import { tg } from '../utils/telegram.js';
@@ -36,13 +36,20 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({ user, pair, onPa
 
   const inviteCode = pair?.invite_code || '';
   const botUsername = 'two_us_bot';
-  const inviteUrl = `https://t.me/${botUsername}?start=pair_${inviteCode}`;
+  const inviteUrl = `https://t.me/${botUsername}?startapp=pair_${inviteCode}`;
 
-  // Check URL parameters for startapp=pair_CODE or code=CODE
+  // Check URL parameters and Telegram initData for start_param (pair_CODE)
   useEffect(() => {
     try {
       const urlParams = new URLSearchParams(window.location.search);
-      const startParam = urlParams.get('startapp') || urlParams.get('start') || urlParams.get('code');
+      const tgStartParam = window.Telegram?.WebApp?.initDataUnsafe?.start_param;
+      const startParam =
+        tgStartParam ||
+        urlParams.get('tgWebAppStartParam') ||
+        urlParams.get('startapp') ||
+        urlParams.get('start') ||
+        urlParams.get('code');
+
       if (startParam && startParam.startsWith('pair_')) {
         const incomingCode = startParam.replace('pair_', '').trim().toUpperCase();
         setCode(incomingCode);
@@ -51,6 +58,48 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({ user, pair, onPa
       }
     } catch {}
   }, []);
+
+  // Live polling for partner confirmation when creator is waiting
+  useEffect(() => {
+    if (!pair?.id || pair.user2_id || activeMode !== 'create') return;
+
+    let isSubscribed = true;
+    const interval = setInterval(async () => {
+      try {
+        const res = await api.checkPairStatus(pair.id);
+        if (!isSubscribed) return;
+        if (res.ok && (res.isPaired || res.status === 'accepted')) {
+          clearInterval(interval);
+          tg.haptic.notification('success');
+          fireRevealConfetti();
+          onPairJoined();
+        }
+      } catch {}
+    }, 3000);
+
+    return () => {
+      isSubscribed = false;
+      clearInterval(interval);
+    };
+  }, [pair?.id, pair?.user2_id, activeMode, onPairJoined]);
+
+  const handleManualCheckStatus = async () => {
+    if (!pair?.id || loading) return;
+    setLoading(true);
+    tg.haptic.impact('medium');
+    try {
+      const res = await api.checkPairStatus(pair.id);
+      if (res.ok && (res.isPaired || res.status === 'accepted')) {
+        tg.haptic.notification('success');
+        fireRevealConfetti();
+        onPairJoined();
+      } else {
+        tg.haptic.notification('warning');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const fetchInvitePreview = async (targetCode: string) => {
     setLoading(true);
@@ -351,15 +400,26 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({ user, pair, onPa
               )}
             </button>
 
-            {/* Pulsing Waiting Indicator */}
-            <div className="mt-2 p-3 rounded-2xl bg-white/[0.02] border border-white/8 flex items-center gap-3">
-              <div className="relative flex items-center justify-center w-3 h-3">
-                <span className="absolute w-full h-full rounded-full bg-white/40 animate-ping" />
-                <span className="relative w-2 h-2 rounded-full bg-white" />
+            {/* Pulsing Waiting Indicator & Quick Status Check */}
+            <div className="mt-2 p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-col gap-2.5">
+              <div className="flex items-center gap-3">
+                <div className="relative flex items-center justify-center w-3 h-3 flex-shrink-0">
+                  <span className="absolute w-full h-full rounded-full bg-white/40 animate-ping" />
+                  <span className="relative w-2 h-2 rounded-full bg-white" />
+                </div>
+                <p className="text-[11px] text-neutral-300 leading-tight">
+                  Ожидание подтверждения от партнера. Экран обновится сам, как только партнер нажмет «Подтверждаю, мы пара!».
+                </p>
               </div>
-              <p className="text-[11px] text-neutral-400 leading-tight">
-                Ожидание согласия партнера. Когда партнер перейдет по ссылке и подтвердит пару, экран обновится автоматически.
-              </p>
+
+              <button
+                onClick={handleManualCheckStatus}
+                disabled={loading}
+                className="w-full py-1.5 px-3 rounded-xl bg-white/[0.05] border border-white/10 text-[11px] font-medium text-neutral-300 hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center gap-1.5"
+              >
+                <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
+                <span>{loading ? 'Проверка подключения...' : 'Проверить сейчас'}</span>
+              </button>
             </div>
           </div>
         ) : (

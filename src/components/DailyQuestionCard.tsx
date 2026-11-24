@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flame, Compass, Send, Lock, MessageCircle } from 'lucide-react';
+import { Flame, Compass, HeartHandshake, History, Smile, Lock, MessageCircle } from 'lucide-react';
 import { Question } from '../types.js';
 
 interface DailyQuestionCardProps {
@@ -17,10 +17,15 @@ export const DailyQuestionCard: React.FC<DailyQuestionCardProps> = ({ question, 
     switch (question.pack_id) {
       case 'spicy_18':
         return <Flame className="w-3.5 h-3.5 text-neutral-300" strokeWidth={1.5} />;
+      case 'future_values':
       case 'future_money':
         return <Compass className="w-3.5 h-3.5 text-neutral-300" strokeWidth={1.5} />;
-      case 'distance':
-        return <Send className="w-3.5 h-3.5 text-neutral-300" strokeWidth={1.5} />;
+      case 'psychology_deep':
+        return <HeartHandshake className="w-3.5 h-3.5 text-neutral-300" strokeWidth={1.5} />;
+      case 'memories_early':
+        return <History className="w-3.5 h-3.5 text-neutral-300" strokeWidth={1.5} />;
+      case 'fun_quirks':
+        return <Smile className="w-3.5 h-3.5 text-neutral-300" strokeWidth={1.5} />;
       case 'custom_secret':
         return <Lock className="w-3.5 h-3.5 text-neutral-300" strokeWidth={1.5} />;
       default:

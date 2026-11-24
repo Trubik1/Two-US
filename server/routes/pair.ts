@@ -34,6 +34,33 @@ pairRouter.get('/info/:code', (req: Request, res: Response) => {
   }
 });
 
+// 1.1 Check pair status (for live polling while waiting for partner)
+pairRouter.get('/status/:id', (req: Request, res: Response) => {
+  try {
+    const pairId = String(req.params.id || '');
+    const pair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(pairId) as any;
+
+    if (!pair) {
+      return res.status(404).json({ ok: false, error: 'Пара не найдена' });
+    }
+
+    let partner: any = null;
+    if (pair.user2_id) {
+      partner = db.prepare('SELECT id, first_name, last_name, username, photo_url FROM users WHERE id = ?').get(pair.user2_id);
+    }
+
+    res.json({
+      ok: true,
+      status: pair.status || (pair.user2_id ? 'accepted' : 'pending'),
+      isPaired: Boolean(pair.user2_id),
+      partner,
+      pair,
+    });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 // 2. Create pair
 pairRouter.post('/create', (req: Request, res: Response) => {
   try {
