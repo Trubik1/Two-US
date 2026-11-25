@@ -6,7 +6,7 @@ import { BlindRevealCard } from './BlindRevealCard.js';
 import { AnswerInput } from './AnswerInput.js';
 import { tg } from '../utils/telegram.js';
 import { api } from '../api.js';
-import { fireRevealConfetti } from '../utils/confetti.js';
+import { fireRevealConfetti, fireSuperMatchHearts } from '../utils/confetti.js';
 
 interface DailyQuestionViewProps {
   user: User;
@@ -43,7 +43,11 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
       await onAnswerSubmitted(text);
       if (partnerAnswered) {
         tg.haptic.notification('success');
-        fireRevealConfetti();
+        if (partnerAnswer && text.trim().toLowerCase() === partnerAnswer.trim().toLowerCase()) {
+          fireSuperMatchHearts();
+        } else {
+          fireRevealConfetti();
+        }
       } else {
         tg.haptic.impact('medium');
       }
@@ -91,11 +95,6 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
           <span className="text-xs font-medium text-neutral-400">
             Ответ партнера
           </span>
-          {isRevealed && (
-            <span className="text-[11px] font-medium text-neutral-300">
-              Синхронизировано
-            </span>
-          )}
         </div>
         <BlindRevealCard
           partner={partner}
@@ -111,6 +110,7 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
       <div className="flex flex-col gap-1.5">
         <AnswerInput
           myAnswer={myAnswer}
+          isRevealed={isRevealed}
           onSubmit={handleSubmit}
           isLoading={isSubmitting}
         />

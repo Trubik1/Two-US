@@ -91,3 +91,28 @@ export function fireRevealConfetti() {
 export function fireSparkleHeart() {
   fireHeartsExplosion();
 }
+
+export function fireSuperMatchHearts() {
+  const shapes = getHeartShapes();
+  const base = {
+    zIndex: 9999,
+    shapes,
+    scalar: shapes ? 2.4 : 1.5,
+    colors: ['#ff2d55', '#ff6b8b', '#a855f7', '#3b82f6', '#f59e0b', '#ec4899'],
+  };
+
+  for (let i = 0; i < 4; i++) {
+    setTimeout(() => {
+      confetti({
+        ...base,
+        particleCount: 45,
+        angle: 90,
+        spread: 130,
+        startVelocity: 52,
+        gravity: 0.7,
+        ticks: 150,
+        origin: { x: 0.2 + i * 0.2, y: 0.9 },
+      });
+    }, i * 160);
+  }
+}

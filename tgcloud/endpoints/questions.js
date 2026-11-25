@@ -129,6 +129,17 @@ export default async function (input, ctx) {
       .where(and(eq(answers.pair_id, pair.id), eq(answers.question_id, Number(questionId)), eq(answers.user_id, user.id)))
       .get();
 
+    let partnerAnswerRow = null;
+    if (partnerId) {
+      partnerAnswerRow = await db.select().from(answers)
+        .where(and(eq(answers.pair_id, pair.id), eq(answers.question_id, Number(questionId)), eq(answers.user_id, partnerId)))
+        .get();
+    }
+
+    if (existing && partnerAnswerRow) {
+      throw new EndpointError('Нельзя изменить ответ после того, как оба ответили', { code: 'ALREADY_REVEALED' });
+    }
+
     if (existing) {
       await db.update(answers)
         .set({ answer_text: answerText, created_at: new Date().toISOString() })
@@ -145,19 +156,20 @@ export default async function (input, ctx) {
       }).run();
     }
 
-    let partnerAnswerRow = null;
-    if (partnerId) {
-      partnerAnswerRow = await db.select().from(answers)
-        .where(and(eq(answers.pair_id, pair.id), eq(answers.question_id, Number(questionId)), eq(answers.user_id, partnerId)))
-        .get();
-    }
-
     const partnerAnswered = Boolean(partnerAnswerRow);
     const isRevealed = partnerAnswered;
+    const isMatch = Boolean(
+      isRevealed &&
+      partnerAnswerRow.answer_text.trim().toLowerCase() === answerText.trim().toLowerCase()
+    );
 
     if (partnerId) {
       const btn = { inline_keyboard: [[{ text: '✨ Смотреть результаты', web_app: { url: APP_URL } }]] };
-      if (isRevealed) {
+      if (isMatch) {
+        const matchMsg = `💞 <b>100% СОВПАДЕНИЕ!</b> ❤️❤️❤️\n\nВы ответили абсолютно одинаково («${answerText}»)! Настоящая телепатия 💖✨`;
+        await sendTelegramNotification(partnerId, matchMsg, btn);
+        await sendTelegramNotification(user.id, matchMsg, btn);
+      } else if (isRevealed) {
         await sendTelegramNotification(
           partnerId,
           `✨ <b>Магия сработала!</b>\n\n${user.first_name} только что ответил(а) на вопрос дня! Оба ответа готовы — заходи смотреть результаты! 🥂`,
@@ -165,7 +177,7 @@ export default async function (input, ctx) {
         );
         await sendTelegramNotification(
           user.id,
-          `✨ <b>Оба ответа готовы!</b>\n\nБлюр снят — вы оба ответили на вопрос дня! Заходи смотреть результаты! 🥂`,
+          `✨ <b>Оба ответа готовы!</b>\n\nВы оба ответили на вопрос дня! Заходи смотреть результаты! 🥂`,
           btn
         );
       } else {
@@ -182,6 +194,7 @@ export default async function (input, ctx) {
       myAnswer: answerText,
       partnerAnswered,
       isRevealed,
+      isMatch,
       partnerAnswer: isRevealed ? partnerAnswerRow.answer_text : null,
     };
   }

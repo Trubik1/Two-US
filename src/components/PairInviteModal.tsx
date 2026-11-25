@@ -117,7 +117,7 @@ export const PairInviteModal: React.FC<PairInviteModalProps> = ({
                 Вы в паре с {partner.first_name}
               </div>
               <div className="text-xs text-neutral-300 font-medium mt-0.5">
-                Синхронизировано
+                Пара активна
               </div>
             </div>
           </div>

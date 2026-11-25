@@ -36,6 +36,10 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
 
   // 1. Both answered -> Full Reveal
   if (isRevealed && partnerAnswer) {
+    const isExactMatch = Boolean(
+      myAnswer && myAnswer.trim().toLowerCase() === partnerAnswer.trim().toLowerCase()
+    );
+
     return (
       <div className="liquid-glass p-6 relative overflow-hidden transition-all duration-300 animate-fadeIn">
         <div className="flex items-center justify-between mb-3.5">
@@ -50,9 +54,15 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
             </span>
           </div>
 
-          <span className="text-[11px] font-medium text-neutral-300 bg-white/[0.08] border border-white/[0.14] px-2.5 py-0.5 rounded-full shadow-sm">
-            Открыто
-          </span>
+          {isExactMatch ? (
+            <span className="text-[11px] font-semibold text-rose-300 bg-rose-500/15 border border-rose-500/30 px-2.5 py-0.5 rounded-full">
+              💞 100% совпадение
+            </span>
+          ) : (
+            <span className="text-[11px] font-medium text-neutral-300 bg-white/[0.08] border border-white/[0.14] px-2.5 py-0.5 rounded-full shadow-sm">
+              Открыто
+            </span>
+          )}
         </div>
 
         <p className="text-base text-neutral-100 leading-relaxed font-normal my-2 whitespace-pre-wrap pl-3.5 border-l-2 border-white/40">
@@ -84,7 +94,7 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
           </h4>
 
           <p className="text-xs text-neutral-400 max-w-xs leading-relaxed">
-            Ответ станет доступен синхронно, как только вы отправите свой вариант.
+            Ответьте на вопрос, чтобы увидеть ответ {partnerName}.
           </p>
         </div>
       </div>
@@ -103,7 +113,7 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
       </h4>
 
       <p className="text-xs text-neutral-400 max-w-xs mb-3.5 leading-relaxed">
-        Как только {partnerName} ответит, карточки откроются синхронно.
+        Как только {partnerName} ответит, ответы откроются.
       </p>
 
       <button

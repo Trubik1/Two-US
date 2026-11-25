@@ -385,7 +385,7 @@ export const App: React.FC = () => {
   const isPaired = Boolean(pair?.user2_id);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#000000] text-[#FFFFFF] relative selection:bg-white/20 selection:text-white">
+    <div className="h-[100dvh] flex flex-col bg-[#000000] text-[#FFFFFF] relative overflow-hidden selection:bg-white/20 selection:text-white">
       {/* Ambient Radial Glass Lighting */}
       <div className="ambient-glow" />
 
@@ -401,35 +401,37 @@ export const App: React.FC = () => {
       />
 
       {/* Content depending on pair connection and active tab */}
-      <main className="flex-1 w-full flex flex-col relative z-10">
+      <main className="flex-1 w-full flex flex-col relative z-10 min-h-0 overflow-hidden">
         {!isPaired ? (
           /* Screen 1: Waiting / Onboarding Screen if partner not joined yet */
-          <OnboardingView
-            user={user}
-            pair={pair}
-            onPairJoined={() => {
-              initAuth(user.id, user.first_name);
-            }}
-          />
+          <div className="flex-1 overflow-y-auto no-scrollbar">
+            <OnboardingView
+              user={user}
+              pair={pair}
+              onPairJoined={() => {
+                initAuth(user.id, user.first_name);
+              }}
+            />
+          </div>
         ) : (
           /* Horizontal Slider Track for Tab Pages */
           <div
             ref={sliderRef}
-            className="w-full overflow-hidden pb-24 touch-pan-y"
+            className="w-full h-full overflow-hidden touch-pan-y"
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
             onTouchCancel={handleTouchEnd}
           >
             <div
-              className="flex items-start w-[400%]"
+              className="flex h-full w-[400%]"
               style={{
                 transform: `translateX(calc(-${activeTabIndex * 25}% + ${dragOffset}px))`,
                 transition: isDragging ? 'none' : 'transform 300ms cubic-bezier(0.16, 1, 0.3, 1)',
               }}
             >
               {/* Tab 0: Вопрос (Today) */}
-              <div className="w-1/4 flex-shrink-0 min-w-0">
+              <div className="w-1/4 h-full overflow-y-auto overflow-x-hidden no-scrollbar flex-shrink-0 min-w-0">
                 {todayData?.question ? (
                   <DailyQuestionView
                     user={user}
@@ -452,7 +454,7 @@ export const App: React.FC = () => {
               </div>
 
               {/* Tab 1: История (Archive) */}
-              <div className="w-1/4 flex-shrink-0 min-w-0">
+              <div className="w-1/4 h-full overflow-y-auto overflow-x-hidden no-scrollbar flex-shrink-0 min-w-0">
                 <ArchiveView
                   user={user}
                   partner={partner}
@@ -461,7 +463,7 @@ export const App: React.FC = () => {
               </div>
 
               {/* Tab 2: Темы (Store) */}
-              <div className="w-1/4 flex-shrink-0 min-w-0">
+              <div className="w-1/4 h-full overflow-y-auto overflow-x-hidden no-scrollbar flex-shrink-0 min-w-0">
                 <StoreView
                   user={user}
                   items={storeItems}
@@ -471,8 +473,8 @@ export const App: React.FC = () => {
               </div>
 
               {/* Tab 3: Пара (Pair) */}
-              <div className="w-1/4 flex-shrink-0 min-w-0">
-                <div className="w-full max-w-lg mx-auto px-4 py-3">
+              <div className="w-1/4 h-full overflow-y-auto overflow-x-hidden no-scrollbar flex-shrink-0 min-w-0">
+                <div className="w-full max-w-lg mx-auto px-4 pt-3 pb-32">
                   <div className="liquid-glass p-6 sm:p-7 flex flex-col gap-4 shadow-xl">
                     <h2 className="text-xl font-semibold text-white tracking-tight">
                       Ваше пространство

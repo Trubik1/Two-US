@@ -4,11 +4,17 @@ import { tg } from '../utils/telegram.js';
 
 interface AnswerInputProps {
   myAnswer: string | null;
+  isRevealed?: boolean;
   onSubmit: (text: string) => Promise<void>;
   isLoading?: boolean;
 }
 
-export const AnswerInput: React.FC<AnswerInputProps> = ({ myAnswer, onSubmit, isLoading = false }) => {
+export const AnswerInput: React.FC<AnswerInputProps> = ({
+  myAnswer,
+  isRevealed = false,
+  onSubmit,
+  isLoading = false,
+}) => {
   const [text, setText] = useState(myAnswer || '');
   const [isEditing, setIsEditing] = useState(false);
 
@@ -26,30 +32,28 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({ myAnswer, onSubmit, is
     return (
       <div className="liquid-glass p-6">
         <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-neutral-200">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-neutral-300">
             <Check className="w-3.5 h-3.5 text-white" strokeWidth={1.75} />
-            <span>Ваш ответ зафиксирован</span>
+            <span>Ваш ответ</span>
           </div>
 
-          <button
-            onClick={() => {
-              tg.haptic.selection();
-              setIsEditing(true);
-            }}
-            className="flex items-center gap-1 text-xs text-neutral-400 hover:text-white transition-colors"
-          >
-            <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} />
-            <span>Изменить</span>
-          </button>
+          {!isRevealed && (
+            <button
+              onClick={() => {
+                tg.haptic.selection();
+                setIsEditing(true);
+              }}
+              className="flex items-center gap-1 text-xs text-neutral-400 hover:text-white transition-colors"
+            >
+              <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <span>Изменить</span>
+            </button>
+          )}
         </div>
 
-        <p className="text-base text-neutral-100 font-normal leading-relaxed whitespace-pre-wrap pl-3.5 border-l-2 border-white/40 my-2">
+        <p className="text-base text-neutral-100 font-normal leading-relaxed whitespace-pre-wrap pl-3.5 border-l-2 border-white/40 mt-2">
           {myAnswer}
         </p>
-
-        <div className="mt-3 pt-2 text-[11px] text-neutral-400 border-t border-white/5">
-          <span>Партнер увидит ответ синхронно, как только ответит сам</span>
-        </div>
       </div>
     );
   }

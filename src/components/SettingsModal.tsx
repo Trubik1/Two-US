@@ -82,17 +82,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </span>
         </div>
 
-        {/* Privacy & Telegram Stars info */}
-        <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.08] flex flex-col gap-2 text-xs text-neutral-400">
-          <div className="flex items-center gap-1.5 font-medium text-neutral-200">
-            <Shield className="w-4 h-4 text-neutral-300" strokeWidth={1.5} />
-            <span>Шифрование и Telegram Stars</span>
-          </div>
-          <p className="leading-relaxed text-[11px] text-neutral-400">
-            Все ответы взаимно скрыты (Blind Reveal) и шифруются. Платежи за тематические паки проводятся официально через нативный шлюз Telegram Stars (XTR).
-          </p>
-        </div>
-
         {/* Admin Panel Entry (Only for @Trubik1) */}
         {isAdmin && onOpenAdmin && (
           <button

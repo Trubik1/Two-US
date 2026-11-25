@@ -14,18 +14,39 @@ export default async function (input, ctx) {
   const callerId = Number(tgUser.id);
 
   if (action === 'stats') {
-    const totalUsers = await db.$count(users);
-    const totalPairs = await db.$count(pairs);
+    // Clean up any leftover local dev test user 1001 if real users exist
+    const allUsers = await db.select().from(users).orderBy(desc(users.created_at)).all();
+    const realUsers = allUsers.filter((u) => u.id !== 1001);
+    const userMap = new Map(realUsers.map((u) => [u.id, u]));
+
+    const allPairs = await db.select().from(pairs).orderBy(desc(pairs.created_at)).all();
+    const enrichedPairs = allPairs.map((p) => {
+      const u1 = userMap.get(p.user1_id);
+      const u2 = p.user2_id ? userMap.get(p.user2_id) : null;
+      return {
+        ...p,
+        user1_display: u1 ? (u1.username ? `@${u1.username}` : u1.first_name) : `user_${p.user1_id}`,
+        user2_display: u2 ? (u2.username ? `@${u2.username}` : u2.first_name) : null,
+      };
+    });
+
     const totalAnswers = await db.$count(answers);
-    const recentPairs = await db.select().from(pairs).orderBy(desc(pairs.created_at)).limit(10).all();
-    const recentUsers = await db.select().from(users).orderBy(desc(users.created_at)).limit(10).all();
 
     return {
       ok: true,
-      stats: { totalUsers, totalPairs, totalAnswers },
-      pairs: recentPairs,
-      users: recentUsers,
+      stats: {
+        totalUsers: realUsers.length,
+        totalPairs: allPairs.length,
+        totalAnswers,
+      },
+      pairs: enrichedPairs,
+      users: realUsers,
     };
+  }
+
+  if (action === 'cleanup_test_user') {
+    await db.delete(users).where(eq(users.id, 1001)).run();
+    return { ok: true, message: 'Тестовый пользователь 1001 удалён' };
   }
 
   if (action === 'set_question') {

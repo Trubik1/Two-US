@@ -152,10 +152,21 @@ questionsRouter.post('/answer', async (req: Request, res: Response) => {
 
     const partnerId = pair.user1_id === user.id ? pair.user2_id : pair.user1_id;
 
-    // Upsert answer
+    // Upsert answer (disallow editing once both partners have answered)
     const existing = db.prepare(`
       SELECT * FROM answers WHERE pair_id = ? AND question_id = ? AND user_id = ?
     `).get(pair.id, questionId, user.id) as any;
+
+    let partnerAnswerRow: any = null;
+    if (partnerId) {
+      partnerAnswerRow = db.prepare(`
+        SELECT * FROM answers WHERE pair_id = ? AND question_id = ? AND user_id = ?
+      `).get(pair.id, questionId, partnerId) as any;
+    }
+
+    if (existing && partnerAnswerRow) {
+      return res.status(400).json({ ok: false, error: 'Нельзя изменить ответ после раскрытия' });
+    }
 
     if (existing) {
       db.prepare(`
@@ -170,31 +181,29 @@ questionsRouter.post('/answer', async (req: Request, res: Response) => {
       `).run(answerId, pair.id, questionId, user.id, answerText.trim());
     }
 
-    // Check if partner has answered
-    let partnerAnswerRow: any = null;
-    if (partnerId) {
-      partnerAnswerRow = db.prepare(`
-        SELECT * FROM answers WHERE pair_id = ? AND question_id = ? AND user_id = ?
-      `).get(pair.id, questionId, partnerId) as any;
-    }
-
     const partnerAnswered = Boolean(partnerAnswerRow);
     const isRevealed = partnerAnswered;
+    const isMatch = Boolean(
+      isRevealed &&
+      partnerAnswerRow.answer_text.trim().toLowerCase() === answerText.trim().toLowerCase()
+    );
 
     // Send notifications
     if (partnerId) {
-      if (isRevealed) {
-        // Both answered! Trigger celebration push for BOTH partners
+      if (isMatch) {
+        const matchMsg = `💞 <b>100% СОВПАДЕНИЕ!</b> ❤️❤️❤️\n\nВы ответили абсолютно одинаково («${answerText.trim()}»)! Настоящая телепатия 💖✨`;
+        await sendTelegramNotification(partnerId, matchMsg);
+        await sendTelegramNotification(user.id, matchMsg);
+      } else if (isRevealed) {
         await sendTelegramNotification(
           partnerId,
           `✨ <b>Магия сработала!</b>\n\n${user.first_name} только что ответил(а) на вопрос дня! Оба ответа готовы — заходи смотреть результаты! 🥂`
         );
         await sendTelegramNotification(
           user.id,
-          `✨ <b>Оба ответа готовы!</b>\n\nБлюр снят — вы оба ответили на вопрос дня! Заходи смотреть результаты! 🥂`
+          `✨ <b>Оба ответа готовы!</b>\n\nВы оба ответили на вопрос дня! Заходи смотреть результаты! 🥂`
         );
       } else {
-        // Partner hasn't answered yet -> tease them with blur notice
         await sendTelegramNotification(
           partnerId,
           `🤫 <b>Твоя половинка уже ответила!</b>\n\n${user.first_name} оставил(а) свой тайный ответ. Напиши свой, чтобы сорвать замок и прочитать! 🔒`
@@ -207,6 +216,7 @@ questionsRouter.post('/answer', async (req: Request, res: Response) => {
       myAnswer: answerText.trim(),
       partnerAnswered,
       isRevealed,
+      isMatch,
       partnerAnswer: isRevealed ? partnerAnswerRow.answer_text : null,
     });
   } catch (err: any) {
