@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { db } from '../db.js';
+import { sendTelegramNotification } from '../telegram.js';
 
 export const adminRouter = Router();
 
@@ -148,6 +149,20 @@ adminRouter.post('/reset-pair', (req: Request, res: Response) => {
     db.prepare('DELETE FROM pairs WHERE id = ?').run(pairId);
 
     res.json({ ok: true, message: 'Пара полностью расформирована, аккаунты свободны' });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// 7. Test heart effect notification
+adminRouter.post('/test-effect', async (req: Request, res: Response) => {
+  try {
+    const userId = Number(req.body?.userId || req.query?.userId);
+    await sendTelegramNotification(
+      userId,
+      '💖 <b>Тест анимации сердца!</b>\n\nВот так выглядят уведомления в чате бота ✨'
+    );
+    res.json({ ok: true, message: 'Тестовое сообщение отправлено в чат!' });
   } catch (err: any) {
     res.status(500).json({ ok: false, error: err.message });
   }

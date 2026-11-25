@@ -490,4 +490,19 @@ export const api = {
     } catch {}
     return { ok: false, error: 'Ошибка расформирования пары' };
   },
+
+  async adminTestEffect(userId: number): Promise<{ ok: boolean; message?: string; error?: string }> {
+    try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('admin', { action: 'test_effect', userId });
+      }
+      const res = await fetch(`${API_BASE}/admin/test-effect`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId }),
+      });
+      if (res.ok) return res.json();
+    } catch {}
+    return { ok: false, error: 'Ошибка отправки тестового эффекта' };
+  },
 };

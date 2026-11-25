@@ -17,6 +17,7 @@ import {
 import { User, Pair } from '../types.js';
 import { api } from '../api.js';
 import { tg } from '../utils/telegram.js';
+import { fireHeartsExplosion } from '../utils/confetti.js';
 
 interface AdminPanelModalProps {
   isOpen: boolean;
@@ -380,6 +381,41 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 <Unlock className="w-3.5 h-3.5 text-amber-300" />
                 <span>Разблокировать все 5 паков бесплатно</span>
               </button>
+            </div>
+
+            {/* Section 4: Animation & Effect Tests (0 Stars) */}
+            <div className="flex flex-col gap-2 mb-4">
+              <label className="text-[11px] font-semibold text-neutral-300 uppercase tracking-wider">
+                4. Тест анимаций (0 Stars)
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => {
+                    tg.haptic.notification('success');
+                    onClose();
+                    setTimeout(() => fireHeartsExplosion(), 120);
+                  }}
+                  className="py-2.5 px-3 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/14 text-xs font-medium text-white transition-colors text-center"
+                >
+                  💖 Анимация покупки
+                </button>
+                <button
+                  onClick={async () => {
+                    setLoading(true);
+                    try {
+                      const res = await api.adminTestEffect(user.id);
+                      if (res.ok) notifySuccess('Эффект ❤️ отправлен в чат бота!');
+                      else notifyError(res.error || 'Ошибка');
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                  disabled={loading}
+                  className="py-2.5 px-3 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/14 text-xs font-medium text-white transition-colors text-center disabled:opacity-40"
+                >
+                  💌 Эффект ❤️ в боте
+                </button>
+              </div>
             </div>
 
             {/* Section 4: Pair Reset */}

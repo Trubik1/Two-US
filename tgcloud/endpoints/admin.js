@@ -1,7 +1,7 @@
 import { EndpointError } from 'sdk';
 import { db, eq, and, desc } from 'sdk/db';
 import { users, pairs, answers, purchases } from '../schema.js';
-import { isAdminUser, randomId } from '../lib/helpers.js';
+import { isAdminUser, randomId, sendTelegramNotification, EFFECTS } from '../lib/helpers.js';
 
 export default async function (input, ctx) {
   const tgUser = ctx.initData?.user || (input?.userId ? await db.select().from(users).where(eq(users.id, Number(input.userId))).get() : null);
@@ -122,6 +122,16 @@ export default async function (input, ctx) {
     await db.delete(pairs).where(eq(pairs.id, pairId)).run();
 
     return { ok: true, message: 'Пара полностью расформирована, аккаунты свободны' };
+  }
+
+  if (action === 'test_effect') {
+    await sendTelegramNotification(
+      callerId,
+      '💖 <b>Тест анимации сердца!</b>\n\nВот так выглядят уведомления о раскрытии ответов и успешной покупке в чате бота ✨',
+      undefined,
+      EFFECTS.HEART
+    );
+    return { ok: true, message: 'Тестовое сообщение с эффектом ❤️ отправлено вам в чат!' };
   }
 
   throw new EndpointError('Unknown admin action', { code: 'UNKNOWN_ACTION' });
