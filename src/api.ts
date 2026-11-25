@@ -279,6 +279,21 @@ export const api = {
     };
   },
 
+  async nudgePartner(userId: number): Promise<{ ok: boolean; message?: string; error?: string }> {
+    try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('questions', { action: 'nudge', userId });
+      }
+      const res = await fetch(`${API_BASE}/questions/nudge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId }),
+      });
+      if (res.ok) return res.json();
+    } catch {}
+    return { ok: false, error: 'Не удалось отправить напоминание' };
+  },
+
   async triggerMarathon(userId: number): Promise<{ ok: boolean; message: string; error?: string }> {
     try {
       if (isServerlessEnvironment()) {

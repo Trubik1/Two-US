@@ -211,6 +211,29 @@ questionsRouter.post('/answer', async (req: Request, res: Response) => {
   }
 });
 
+// Nudge partner with Telegram notification
+questionsRouter.post('/nudge', async (req: Request, res: Response) => {
+  try {
+    const { userId } = req.body;
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+    if (!user || !user.pair_id) {
+      return res.status(400).json({ ok: false, error: 'Пользователь не в паре' });
+    }
+    const pair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(user.pair_id) as any;
+    const partnerId = pair ? (pair.user1_id === user.id ? pair.user2_id : pair.user1_id) : null;
+    if (!partnerId) {
+      return res.status(400).json({ ok: false, error: 'Партнер еще не подключен' });
+    }
+    await sendTelegramNotification(
+      partnerId,
+      `💌 <b>${user.first_name} ждёт твоего ответа!</b>\n\nЗайди в Two Us и ответь на Вопрос Дня, чтобы вы оба увидели ответы друг друга 🔒✨`
+    );
+    res.json({ ok: true, message: 'Напоминание отправлено партнеру!' });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 // Marathon mode: Unlock next question right now
 questionsRouter.post('/marathon', (req: Request, res: Response) => {
   try {

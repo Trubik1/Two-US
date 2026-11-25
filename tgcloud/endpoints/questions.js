@@ -1,5 +1,5 @@
 import { EndpointError } from 'sdk';
-import { db, eq, and, asc, desc } from 'sdk/db';
+import { db, eq, and, asc } from 'sdk/db';
 import { users, pairs, questions, questionPacks, answers, customQuestions } from '../schema.js';
 import { ensureSeeded } from '../lib/seed.js';
 import { APP_URL, calculateDaysTogether, randomId, sendTelegramNotification } from '../lib/helpers.js';
@@ -54,21 +54,28 @@ export default async function (input, ctx) {
       const freeCount = (await db.$count(questions, eq(questions.pack_id, 'daily_free'))) || 160;
       const effectiveIndex = (((pair.current_question_index || 1) - 1) % freeCount) + 1;
 
-      const qRow = await db.get(
-        `SELECT q.id, q.pack_id, q.question_text, q.order_num, p.title as pack_title, p.icon as pack_icon
-         FROM questions q
-         JOIN question_packs p ON q.pack_id = p.id
-         WHERE q.pack_id = 'daily_free' AND q.order_num = ?`,
-        [effectiveIndex]
-      );
+      let qRow = await db.select().from(questions)
+        .where(and(eq(questions.pack_id, 'daily_free'), eq(questions.order_num, effectiveIndex)))
+        .get();
 
-      currentQuestion = qRow || await db.get(
-        `SELECT q.id, q.pack_id, q.question_text, q.order_num, p.title as pack_title, p.icon as pack_icon
-         FROM questions q
-         JOIN question_packs p ON q.pack_id = p.id
-         WHERE q.pack_id = 'daily_free'
-         ORDER BY q.order_num ASC LIMIT 1`
-      );
+      if (!qRow) {
+        qRow = await db.select().from(questions)
+          .where(eq(questions.pack_id, 'daily_free'))
+          .orderBy(asc(questions.order_num))
+          .get();
+      }
+
+      if (qRow) {
+        const packRow = await db.select().from(questionPacks).where(eq(questionPacks.id, qRow.pack_id)).get();
+        currentQuestion = {
+          id: qRow.id,
+          pack_id: qRow.pack_id,
+          question_text: qRow.question_text,
+          order_num: qRow.order_num,
+          pack_title: packRow?.title || 'Вопрос дня',
+          pack_icon: packRow?.icon || 'Sparkles',
+        };
+      }
     }
 
     if (!currentQuestion) {
@@ -91,10 +98,11 @@ export default async function (input, ctx) {
     const isRevealed = Boolean(myAnswer && partnerAnswered);
     const partnerAnswer = isRevealed ? partnerAnswerRow.answer_text : null;
 
-    const totalRes = await db.get(
-      `SELECT COUNT(DISTINCT question_id) as count FROM answers WHERE pair_id = ?`,
-      [pair.id]
-    );
+    const allPairAnswers = await db.select({ question_id: answers.question_id })
+      .from(answers)
+      .where(eq(answers.pair_id, pair.id))
+      .all();
+    const totalAnswered = new Set(allPairAnswers.map((a) => a.question_id)).size;
 
     return {
       ok: true,
@@ -104,7 +112,7 @@ export default async function (input, ctx) {
       partnerAnswer,
       isRevealed,
       daysTogether: calculateDaysTogether(pair),
-      totalAnswered: totalRes?.count || 0,
+      totalAnswered,
       partner,
       pairIndex: pair.current_question_index || 1,
     };
@@ -173,6 +181,18 @@ export default async function (input, ctx) {
     };
   }
 
+  if (action === 'nudge') {
+    if (!partnerId) {
+      throw new EndpointError('Партнер еще не подключен', { code: 'NO_PARTNER' });
+    }
+    await sendTelegramNotification(
+      partnerId,
+      `💌 <b>${user.first_name} ждёт твоего ответа!</b>\n\nЗайди в Two Us и ответь на Вопрос Дня, чтобы вы оба увидели ответы друг друга 🔒✨`,
+      { inline_keyboard: [[{ text: '✨ Ответить сейчас', web_app: { url: APP_URL } }]] }
+    );
+    return { ok: true, message: 'Напоминание отправлено партнеру!' };
+  }
+
   if (action === 'marathon') {
     await db.update(pairs)
       .set({ current_question_index: (pair.current_question_index || 1) + 1 })
@@ -211,39 +231,63 @@ export default async function (input, ctx) {
     const search = (input?.q || '').trim().toLowerCase();
     const packFilter = input?.pack || 'all';
 
-    const rows = await db.all(
-      `SELECT 
-        q.id as question_id,
-        q.pack_id,
-        q.question_text,
-        p.title as pack_title,
-        p.icon as pack_icon,
-        a1.answer_text as my_answer,
-        a1.created_at as my_answer_date,
-        a2.answer_text as partner_answer,
-        a2.created_at as partner_answer_date
-      FROM questions q
-      JOIN question_packs p ON q.pack_id = p.id
-      LEFT JOIN answers a1 ON a1.question_id = q.id AND a1.pair_id = ? AND a1.user_id = ?
-      LEFT JOIN answers a2 ON a2.question_id = q.id AND a2.pair_id = ? AND a2.user_id = ?
-      WHERE a1.id IS NOT NULL OR a2.id IS NOT NULL
-      ORDER BY COALESCE(a1.created_at, a2.created_at) DESC`,
-      [pair.id, user.id, pair.id, partnerId || -1]
+    const pairAnswers = await db.select().from(answers).where(eq(answers.pair_id, pair.id)).all();
+    if (!pairAnswers.length) return { ok: true, items: [] };
+
+    const allQuestions = await db.select().from(questions).all();
+    const allPacks = await db.select().from(questionPacks).all();
+
+    const qMap = new Map(allQuestions.map((q) => [q.id, q]));
+    const pMap = new Map(allPacks.map((p) => [p.id, p]));
+    const grouped = new Map();
+
+    for (const ans of pairAnswers) {
+      const q = qMap.get(ans.question_id);
+      if (!q) continue;
+      const p = pMap.get(q.pack_id);
+      if (!grouped.has(ans.question_id)) {
+        grouped.set(ans.question_id, {
+          question_id: q.id,
+          pack_id: q.pack_id,
+          question_text: q.question_text,
+          pack_title: p?.title || 'Вопрос дня',
+          pack_icon: p?.icon || 'Sparkles',
+          my_answer: null,
+          my_answer_date: null,
+          partner_answer: null,
+          partner_answer_date: null,
+          latest_date: ans.created_at,
+        });
+      }
+      const entry = grouped.get(ans.question_id);
+      if (ans.user_id === user.id) {
+        entry.my_answer = ans.answer_text;
+        entry.my_answer_date = ans.created_at;
+      } else if (ans.user_id === partnerId) {
+        entry.partner_answer = ans.answer_text;
+        entry.partner_answer_date = ans.created_at;
+      }
+      if (ans.created_at > entry.latest_date) {
+        entry.latest_date = ans.created_at;
+      }
+    }
+
+    let items = Array.from(grouped.values()).sort((a, b) =>
+      b.latest_date.localeCompare(a.latest_date)
     );
 
-    let filtered = rows || [];
     if (packFilter && packFilter !== 'all') {
-      filtered = filtered.filter((item) => item.pack_id === packFilter);
+      items = items.filter((item) => item.pack_id === packFilter);
     }
     if (search) {
-      filtered = filtered.filter((item) =>
+      items = items.filter((item) =>
         item.question_text?.toLowerCase().includes(search) ||
         item.my_answer?.toLowerCase().includes(search) ||
         item.partner_answer?.toLowerCase().includes(search)
       );
     }
 
-    return { ok: true, items: filtered };
+    return { ok: true, items };
   }
 
   throw new EndpointError('Unknown questions action', { code: 'UNKNOWN_ACTION' });

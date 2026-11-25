@@ -99,6 +99,7 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
           partnerAnswer={partnerAnswer}
           isRevealed={isRevealed}
           myAnswer={myAnswer}
+          onNudgePartner={() => api.nudgePartner(user.id)}
         />
       </div>
 

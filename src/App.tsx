@@ -289,6 +289,15 @@ export const App: React.FC = () => {
     }
   }, [user, loadTodayQuestion, loadStoreItems]);
 
+  // Live poll partner answer every 5s until both answers are revealed
+  useEffect(() => {
+    if (!user?.pair_id || !pair?.user2_id || todayData?.isRevealed) return;
+    const timer = setInterval(() => {
+      loadTodayQuestion();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [user?.pair_id, pair?.user2_id, todayData?.isRevealed, loadTodayQuestion]);
+
   // Switch Dev User
   const handleSwitchUser = (newUserId: number, newName: string) => {
     initAuth(newUserId, newName);
