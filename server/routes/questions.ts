@@ -184,10 +184,14 @@ questionsRouter.post('/answer', async (req: Request, res: Response) => {
     // Send notifications
     if (partnerId) {
       if (isRevealed) {
-        // Both answered! Trigger celebration push
+        // Both answered! Trigger celebration push for BOTH partners
         await sendTelegramNotification(
           partnerId,
-          `✨ <b>Магия сработала!</b>\n\n${user.first_name} только что ответил(а) на вопрос дня! Блюр снят — заходи прочитать ответы друг друга! 🥂`
+          `✨ <b>Магия сработала!</b>\n\n${user.first_name} только что ответил(а) на вопрос дня! Оба ответа готовы — заходи смотреть результаты! 🥂`
+        );
+        await sendTelegramNotification(
+          user.id,
+          `✨ <b>Оба ответа готовы!</b>\n\nБлюр снят — вы оба ответили на вопрос дня! Заходи смотреть результаты! 🥂`
         );
       } else {
         // Partner hasn't answered yet -> tease them with blur notice

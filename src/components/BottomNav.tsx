@@ -8,12 +8,16 @@ interface BottomNavProps {
   currentTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   hasUnansweredToday?: boolean;
+  continuousIndex?: number;
+  isDragging?: boolean;
 }
 
 export const BottomNav: React.FC<BottomNavProps> = ({
   currentTab,
   onSelectTab,
   hasUnansweredToday = false,
+  continuousIndex,
+  isDragging = false,
 }) => {
   const tabs = [
     {
@@ -40,6 +44,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   ];
 
   const activeIndex = Math.max(0, tabs.findIndex((t) => t.id === currentTab));
+  const pillIndex = continuousIndex !== undefined ? continuousIndex : activeIndex;
 
   return (
     <div className="fixed bottom-6 inset-x-0 mx-auto max-w-sm z-40 px-5 pointer-events-none">
@@ -47,10 +52,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         <div className="relative grid grid-cols-4 w-full items-center">
           {/* Animated Sliding Liquid Glass Pill */}
           <div
-            className="absolute inset-y-0 left-0 transition-transform duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none p-0.5"
+            className="absolute inset-y-0 left-0 pointer-events-none p-0.5"
             style={{
               width: '25%',
-              transform: `translateX(${activeIndex * 100}%)`,
+              transform: `translateX(${pillIndex * 100}%)`,
+              transition: isDragging ? 'none' : 'transform 260ms cubic-bezier(0.16, 1, 0.3, 1)',
             }}
           >
             <div className="w-full h-full liquid-glass-dock-pill rounded-full" />

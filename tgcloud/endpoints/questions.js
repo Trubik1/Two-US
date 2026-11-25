@@ -156,18 +156,23 @@ export default async function (input, ctx) {
     const isRevealed = partnerAnswered;
 
     if (partnerId) {
-      const btn = { inline_keyboard: [[{ text: '✨ Открыть Two Us', web_app: { url: APP_URL } }]] };
+      const btn = { inline_keyboard: [[{ text: '✨ Смотреть результаты', web_app: { url: APP_URL } }]] };
       if (isRevealed) {
         await sendTelegramNotification(
           partnerId,
-          `✨ <b>Магия сработала!</b>\n\n${user.first_name} только что ответил(а) на вопрос дня! Блюр снят — заходи прочитать ответы друг друга! 🥂`,
+          `✨ <b>Магия сработала!</b>\n\n${user.first_name} только что ответил(а) на вопрос дня! Оба ответа готовы — заходи смотреть результаты! 🥂`,
+          btn
+        );
+        await sendTelegramNotification(
+          user.id,
+          `✨ <b>Оба ответа готовы!</b>\n\nБлюр снят — вы оба ответили на вопрос дня! Заходи смотреть результаты! 🥂`,
           btn
         );
       } else {
         await sendTelegramNotification(
           partnerId,
           `🤫 <b>Твоя половинка уже ответила!</b>\n\n${user.first_name} оставил(а) свой тайный ответ. Напиши свой, чтобы сорвать замок и прочитать! 🔒`,
-          btn
+          { inline_keyboard: [[{ text: '✨ Открыть Two Us', web_app: { url: APP_URL } }]] }
         );
       }
     }

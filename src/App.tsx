@@ -42,34 +42,76 @@ export const App: React.FC = () => {
   const tabOrder: NavTab[] = ['today', 'archive', 'store', 'pair'];
   const activeTabIndex = Math.max(0, tabOrder.indexOf(currentTab));
 
-  // Touch Swipe Gesture Support
+  // Touch Swipe Gesture Support (Real-time finger-tracking slider)
   const touchStartX = React.useRef<number | null>(null);
   const touchStartY = React.useRef<number | null>(null);
+  const touchLockedAxis = React.useRef<'x' | 'y' | null>(null);
+  const sliderRef = React.useRef<HTMLDivElement | null>(null);
+  const [dragOffset, setDragOffset] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     const target = e.target as HTMLElement;
-    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.closest('input') || target.closest('textarea')) return;
+    if (
+      target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' ||
+      target.closest('input, textarea, select, .no-scrollbar')
+    ) {
+      return;
+    }
     touchStartX.current = e.touches[0].clientX;
     touchStartY.current = e.touches[0].clientY;
+    touchLockedAxis.current = null;
   };
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
+  const handleTouchMove = (e: React.TouchEvent) => {
     if (touchStartX.current === null || touchStartY.current === null) return;
-    const deltaX = e.changedTouches[0].clientX - touchStartX.current;
-    const deltaY = e.changedTouches[0].clientY - touchStartY.current;
-    touchStartX.current = null;
-    touchStartY.current = null;
+    let dx = e.touches[0].clientX - touchStartX.current;
+    const dy = e.touches[0].clientY - touchStartY.current;
 
-    if (Math.abs(deltaX) > 60 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
-      if (deltaX < 0 && activeTabIndex < tabOrder.length - 1) {
+    if (!touchLockedAxis.current) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+        touchLockedAxis.current = 'x';
+        setIsDragging(true);
+      } else {
+        touchLockedAxis.current = 'y';
+        return;
+      }
+    }
+
+    if (touchLockedAxis.current === 'x') {
+      // Edge rubber-band resistance
+      if ((activeTabIndex === 0 && dx > 0) || (activeTabIndex === tabOrder.length - 1 && dx < 0)) {
+        dx *= 0.25;
+      }
+      setDragOffset(dx);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (touchLockedAxis.current === 'x') {
+      const width = sliderRef.current?.clientWidth || window.innerWidth || 375;
+      const threshold = Math.min(65, width * 0.16);
+      if (dragOffset < -threshold && activeTabIndex < tabOrder.length - 1) {
         tg.haptic.selection();
         setCurrentTab(tabOrder[activeTabIndex + 1]);
-      } else if (deltaX > 0 && activeTabIndex > 0) {
+      } else if (dragOffset > threshold && activeTabIndex > 0) {
         tg.haptic.selection();
         setCurrentTab(tabOrder[activeTabIndex - 1]);
       }
     }
+    touchStartX.current = null;
+    touchStartY.current = null;
+    touchLockedAxis.current = null;
+    setIsDragging(false);
+    setDragOffset(0);
   };
+
+  const viewportWidth = sliderRef.current?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 375);
+  const dragProgress = isDragging ? Math.max(-0.98, Math.min(0.98, -dragOffset / viewportWidth)) : 0;
+  const continuousTabIndex = Math.max(0, Math.min(tabOrder.length - 1, activeTabIndex + dragProgress));
 
   // Today question state
   const [todayData, setTodayData] = useState<TodayQuestionResponse | null>(null);
@@ -372,14 +414,18 @@ export const App: React.FC = () => {
         ) : (
           /* Horizontal Slider Track for Tab Pages */
           <div
-            className="w-full overflow-hidden pb-24"
+            ref={sliderRef}
+            className="w-full overflow-hidden pb-24 touch-pan-y"
             onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchEnd}
           >
             <div
-              className="flex items-start w-[400%] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+              className="flex items-start w-[400%]"
               style={{
-                transform: `translateX(-${activeTabIndex * 25}%)`,
+                transform: `translateX(calc(-${activeTabIndex * 25}% + ${dragOffset}px))`,
+                transition: isDragging ? 'none' : 'transform 300ms cubic-bezier(0.16, 1, 0.3, 1)',
               }}
             >
               {/* Tab 0: Вопрос (Today) */}
@@ -407,7 +453,11 @@ export const App: React.FC = () => {
 
               {/* Tab 1: История (Archive) */}
               <div className="w-1/4 flex-shrink-0 min-w-0">
-                <ArchiveView user={user} partner={partner} />
+                <ArchiveView
+                  user={user}
+                  partner={partner}
+                  refreshKey={`${currentTab}_${todayData?.totalAnswered || 0}_${todayData?.isRevealed ? 1 : 0}_${todayData?.myAnswer || ''}`}
+                />
               </div>
 
               {/* Tab 2: Темы (Store) */}
@@ -538,6 +588,8 @@ export const App: React.FC = () => {
           currentTab={currentTab}
           onSelectTab={setCurrentTab}
           hasUnansweredToday={Boolean(todayData && !todayData.myAnswer)}
+          continuousIndex={continuousTabIndex}
+          isDragging={isDragging}
         />
       )}
 

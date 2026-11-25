@@ -7,11 +7,12 @@ import { Avatar } from './Avatar.js';
 interface ArchiveViewProps {
   user: User;
   partner: User | null;
+  refreshKey?: string | number;
 }
 
 let archiveCache: Record<string, ArchiveItem[]> = {};
 
-export const ArchiveView: React.FC<ArchiveViewProps> = ({ user, partner }) => {
+export const ArchiveView: React.FC<ArchiveViewProps> = ({ user, partner, refreshKey }) => {
   const cacheKey = `${user.id}_default`;
   const initialData = archiveCache[cacheKey] || [];
   const [items, setItems] = useState<ArchiveItem[]>(initialData);
@@ -50,7 +51,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({ user, partner }) => {
       fetchArchive(search, selectedPack);
     }, 200);
     return () => clearTimeout(timer);
-  }, [search, selectedPack]);
+  }, [search, selectedPack, refreshKey]);
 
   const partnerName = partner ? partner.first_name : 'Партнер';
 
