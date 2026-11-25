@@ -22,8 +22,7 @@ export const STORE_ITEMS_CONFIG = [
     itemType: 'pack',
     title: 'Психология и уязвимость',
     description: '25 глубоких тем: безопасная близость, триггеры, бережное примирение и снятие масок.',
-    starsAmount: 20,
-    approxUsd: '~$0.4',
+    starsAmount: 25,
     icon: 'HeartHandshake',
     badge: 'Глубокое',
     color: 'from-neutral-800 to-neutral-900',
@@ -34,7 +33,6 @@ export const STORE_ITEMS_CONFIG = [
     title: 'Планы и ценности',
     description: '25 тем о будущем: совместный бюджет, дом мечты, дети, карьера и жизненные ориентиры.',
     starsAmount: 15,
-    approxUsd: '~$0.3',
     icon: 'Compass',
     badge: 'Важное',
     color: 'from-neutral-800 to-neutral-900',
@@ -44,8 +42,7 @@ export const STORE_ITEMS_CONFIG = [
     itemType: 'pack',
     title: 'Первые свидания',
     description: '20 тем ностальгии: первые бабочки в животе, тайные мысли тех дней и забавные неловкости.',
-    starsAmount: 10,
-    approxUsd: '~$0.2',
+    starsAmount: 15,
     icon: 'History',
     badge: 'Ностальгия',
     color: 'from-neutral-800 to-neutral-900',
@@ -55,8 +52,7 @@ export const STORE_ITEMS_CONFIG = [
     itemType: 'pack',
     title: 'Быт и юмор',
     description: '20 забавных тем: домашние мемы, смешные споры за одеяло, привычки и лёгкий смех.',
-    starsAmount: 10,
-    approxUsd: '~$0.2',
+    starsAmount: 15,
     icon: 'Smile',
     badge: 'Юмор',
     color: 'from-neutral-800 to-neutral-900',
@@ -67,7 +63,6 @@ export const STORE_ITEMS_CONFIG = [
     title: 'Следующий вопрос',
     description: 'Снятие таймера: открывает новый вопрос прямо сейчас, не дожидаясь следующего вечера.',
     starsAmount: 15,
-    approxUsd: '~$0.3',
     icon: 'Zap',
     badge: 'Без ожидания',
     color: 'from-neutral-800 to-neutral-900',
@@ -77,8 +72,7 @@ export const STORE_ITEMS_CONFIG = [
     itemType: 'custom_question',
     title: 'Тайный вопрос',
     description: 'Задайте свой персональный вопрос партнеру под видом вопроса дня со слепым взаимным ответом.',
-    starsAmount: 20,
-    approxUsd: '~$0.4',
+    starsAmount: 25,
     icon: 'Lock',
     badge: 'Персональное',
     color: 'from-neutral-800 to-neutral-900',
@@ -133,14 +127,7 @@ storeRouter.post('/create-invoice', async (req: Request, res: Response) => {
       return res.status(404).json({ ok: false, error: 'Товар не найден' });
     }
 
-    const payload = JSON.stringify({
-      userId: user.id,
-      pairId: user.pair_id,
-      itemType: itemType || itemConfig.itemType,
-      itemId: itemConfig.id,
-      starsAmount: itemConfig.starsAmount,
-      nonce: crypto.randomUUID(),
-    });
+    const payload = `${user.id}:${user.pair_id}:${itemConfig.id}`;
 
     const invoiceResult = await createTelegramInvoiceLink({
       title: itemConfig.title,

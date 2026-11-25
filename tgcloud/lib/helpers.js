@@ -3,6 +3,12 @@ import { api } from 'sdk';
 export const APP_URL = 'https://app9127420400.tgcloud.ai';
 export const BOT_USERNAME = 'two_us_bot';
 
+export const EFFECTS = {
+  HEART: '5159385139981059251',
+  PARTY: '5046509860389126442',
+  FIRE: '5104841245755180586',
+};
+
 export function isAdminUser(tgUser) {
   if (!tgUser) return false;
   return Boolean(
@@ -21,7 +27,7 @@ export function calculateDaysTogether(pair) {
   return Math.max(1, diffDays + 1);
 }
 
-export async function sendTelegramNotification(chatId, text, replyMarkup) {
+export async function sendTelegramNotification(chatId, text, replyMarkup, effectId = EFFECTS.HEART) {
   if (!chatId) return;
   try {
     await api.sendMessage({
@@ -29,8 +35,22 @@ export async function sendTelegramNotification(chatId, text, replyMarkup) {
       text,
       parse_mode: 'HTML',
       ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+      ...(effectId ? { message_effect_id: effectId } : {}),
     });
   } catch (e) {
+    if (effectId) {
+      try {
+        await api.sendMessage({
+          chat_id: chatId,
+          text,
+          parse_mode: 'HTML',
+          ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+        });
+        return;
+      } catch (e2) {
+        console.warn('Telegram notification retry failed:', e2?.message || e2);
+      }
+    }
     console.warn('Telegram notification skipped/failed:', e?.message || e);
   }
 }

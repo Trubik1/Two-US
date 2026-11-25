@@ -32,6 +32,9 @@ export const CustomQuestionModal: React.FC<CustomQuestionModalProps> = ({
     setError(null);
     tg.haptic.impact('medium');
 
+    const isLocalDev =
+      window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+
     try {
       const invoiceRes = await api.createInvoice(user.id, 'custom_question', 'custom_question');
       if (invoiceRes.ok && invoiceRes.invoiceLink) {
@@ -41,6 +44,10 @@ export const CustomQuestionModal: React.FC<CustomQuestionModalProps> = ({
           setIsSubmitting(false);
           return;
         }
+      } else if (!isLocalDev) {
+        setError(invoiceRes.error || 'Не удалось создать счёт Telegram Stars');
+        setIsSubmitting(false);
+        return;
       }
 
       const res = await api.submitCustomQuestion(user.id, questionText.trim());
@@ -76,7 +83,7 @@ export const CustomQuestionModal: React.FC<CustomQuestionModalProps> = ({
 
           <div className="flex items-center gap-1 text-[11px] font-medium text-neutral-300 mb-1 bg-white/[0.04] border border-white/[0.08] px-2.5 py-0.5 rounded-full">
             <Star className="w-3 h-3 text-neutral-400" strokeWidth={1.5} />
-            <span>20 Stars</span>
+            <span>25 Stars</span>
           </div>
 
           <h3 className="text-xl font-semibold text-white tracking-tight mt-1">

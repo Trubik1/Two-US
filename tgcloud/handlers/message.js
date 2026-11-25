@@ -1,7 +1,7 @@
 import { api } from 'sdk';
 import { db, eq, sql } from 'sdk/db';
 import { users, pairs, purchases } from '../schema.js';
-import { APP_URL, randomId } from '../lib/helpers.js';
+import { APP_URL, EFFECTS, randomId } from '../lib/helpers.js';
 
 export default async function (message, ctx) {
   const chatId = message.chat.id;
@@ -10,22 +10,37 @@ export default async function (message, ctx) {
   if (message.successful_payment) {
     try {
       const payment = message.successful_payment;
-      const payload = JSON.parse(payment.invoice_payload || '{}');
+      const rawPayload = payment.invoice_payload || '';
+      let userId, pairId, itemId, itemType;
 
-      if (payload.userId && payload.pairId && payload.itemId) {
+      if (rawPayload.startsWith('{')) {
+        const parsed = JSON.parse(rawPayload);
+        userId = parsed.userId;
+        pairId = parsed.pairId;
+        itemId = parsed.itemId;
+        itemType = parsed.itemType;
+      } else {
+        const parts = rawPayload.split(':');
+        userId = parts[0];
+        pairId = parts[1];
+        itemId = parts[2];
+        itemType = itemId === 'marathon' ? 'marathon' : itemId === 'custom_question' ? 'custom_question' : 'pack';
+      }
+
+      if (userId && pairId && itemId) {
         await db.insert(purchases).values({
           id: randomId('pur'),
-          user_id: Number(payload.userId),
-          pair_id: String(payload.pairId),
-          item_type: payload.itemType || 'pack',
-          item_id: payload.itemId,
-          stars_amount: Number(payload.starsAmount || payment.total_amount || 0),
+          user_id: Number(userId),
+          pair_id: String(pairId),
+          item_type: itemType || 'pack',
+          item_id: itemId,
+          stars_amount: Number(payment.total_amount || 0),
           telegram_charge_id: payment.telegram_payment_charge_id,
           created_at: new Date().toISOString(),
         }).onConflictDoNothing().run();
 
-        if (payload.itemType === 'marathon' || payload.itemId === 'marathon') {
-          const pair = await db.select().from(pairs).where(eq(pairs.id, String(payload.pairId))).get();
+        if (itemType === 'marathon' || itemId === 'marathon') {
+          const pair = await db.select().from(pairs).where(eq(pairs.id, String(pairId))).get();
           if (pair) {
             await db.update(pairs)
               .set({ current_question_index: (pair.current_question_index || 1) + 1 })
@@ -36,8 +51,9 @@ export default async function (message, ctx) {
 
         await api.sendMessage({
           chat_id: chatId,
-          text: '✨ <b>Оплата прошла успешно!</b>\n\nДоступ уже открыт в приложении. Приятного общения вдвоём 💖',
+          text: '✨ <b>Оплата прошла успешно!</b>\n\nДоступ уже открыт для вас двоих. Приятного общения 💖',
           parse_mode: 'HTML',
+          message_effect_id: EFFECTS.HEART,
           reply_markup: {
             inline_keyboard: [[{ text: '✨ Открыть Two Us', web_app: { url: APP_URL } }]],
           },
@@ -87,6 +103,7 @@ export default async function (message, ctx) {
       chat_id: chatId,
       text: `💖 <b>${inviterName} приглашает тебя в пару в Two Us!</b>\n\nКаждый день один глубокий вопрос для вас двоих со слепыми ответами 🔒\n\nНажмите кнопку ниже, чтобы подтвердить пару и начать:`,
       parse_mode: 'HTML',
+      message_effect_id: EFFECTS.HEART,
       reply_markup: {
         inline_keyboard: [
           [

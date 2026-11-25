@@ -55,6 +55,8 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
   const handleMarathonClick = async () => {
     tg.haptic.impact('medium');
     setMarathonLoading(true);
+    const isLocalDev =
+      window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
     try {
       const invoiceRes = await api.createInvoice(user.id, 'marathon', 'marathon');
       if (invoiceRes.ok && invoiceRes.invoiceLink) {
@@ -65,11 +67,13 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
           fireRevealConfetti();
           onTriggerMarathon();
         }
-      } else {
+      } else if (isLocalDev) {
         await api.mockPurchase(user.id, 'marathon', 'marathon');
         tg.haptic.notification('success');
         fireRevealConfetti();
         onTriggerMarathon();
+      } else {
+        tg.haptic.notification('error');
       }
     } finally {
       setMarathonLoading(false);

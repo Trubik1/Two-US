@@ -3,7 +3,7 @@ import { Flame, Compass, Send, Zap, Lock, Sparkles, Check, Star, HeartHandshake,
 import { StoreItem, User } from '../types.js';
 import { api } from '../api.js';
 import { tg } from '../utils/telegram.js';
-import { fireRevealConfetti } from '../utils/confetti.js';
+import { fireHeartsExplosion } from '../utils/confetti.js';
 
 interface StoreViewProps {
   user: User;
@@ -20,6 +20,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
 }) => {
   const [loadingItemId, setLoadingItemId] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const getItemIcon = (iconName: string) => {
     switch (iconName) {
@@ -56,6 +57,10 @@ export const StoreView: React.FC<StoreViewProps> = ({
 
     tg.haptic.impact('medium');
     setLoadingItemId(item.id);
+    setErrorMessage(null);
+
+    const isLocalDev =
+      window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
 
     try {
       const invoiceRes = await api.createInvoice(user.id, item.id, item.itemType);
@@ -66,27 +71,36 @@ export const StoreView: React.FC<StoreViewProps> = ({
         if (status === 'paid') {
           await api.mockPurchase(user.id, item.id, item.itemType);
           tg.haptic.notification('success');
-          fireRevealConfetti();
+          fireHeartsExplosion();
           setSuccessMessage(`Коллекция «${item.title}» активирована`);
           onRefresh();
         } else if (status === 'cancelled') {
           tg.haptic.notification('warning');
+        } else {
+          setErrorMessage('Оплата не была завершена.');
         }
-      } else {
+      } else if (isLocalDev) {
         const mockRes = await api.mockPurchase(user.id, item.id, item.itemType);
         if (mockRes.ok) {
           tg.haptic.notification('success');
-          fireRevealConfetti();
-          setSuccessMessage(`Коллекция «${item.title}» активирована`);
+          fireHeartsExplosion();
+          setSuccessMessage(`Коллекция «${item.title}» активирована (Dev)`);
           onRefresh();
         }
+      } else {
+        tg.haptic.notification('error');
+        setErrorMessage(invoiceRes.error || 'Не удалось создать счёт Telegram Stars. Попробуйте позже.');
       }
     } catch (err: any) {
       console.error('Purchase error:', err);
       tg.haptic.notification('error');
+      setErrorMessage('Ошибка при открытии оплаты Telegram Stars.');
     } finally {
       setLoadingItemId(null);
-      setTimeout(() => setSuccessMessage(null), 4000);
+      setTimeout(() => {
+        setSuccessMessage(null);
+        setErrorMessage(null);
+      }, 4500);
     }
   };
 
@@ -99,7 +113,6 @@ export const StoreView: React.FC<StoreViewProps> = ({
             <Star className="w-3.5 h-3.5 text-neutral-300" strokeWidth={1.5} />
             <span>Telegram Stars</span>
           </span>
-          <span className="text-[11px] text-neutral-400">Официальная витрина</span>
         </div>
 
         <h2 className="text-2xl sm:text-[26px] font-semibold text-white tracking-tight">
@@ -110,11 +123,16 @@ export const StoreView: React.FC<StoreViewProps> = ({
         </p>
       </div>
 
-      {/* Success alert */}
+      {/* Success / Error alerts */}
       {successMessage && (
         <div className="liquid-glass p-4 bg-white/[0.08] border-white/20 flex items-center gap-2 text-xs font-medium text-neutral-200 animate-fadeIn">
           <Check className="w-4 h-4 text-white" strokeWidth={1.5} />
           <span>{successMessage}</span>
+        </div>
+      )}
+      {errorMessage && (
+        <div className="liquid-glass p-4 bg-rose-500/10 border-rose-500/30 flex items-center gap-2 text-xs font-medium text-rose-300 animate-fadeIn">
+          <span>{errorMessage}</span>
         </div>
       )}
 
@@ -163,9 +181,6 @@ export const StoreView: React.FC<StoreViewProps> = ({
                   <span className="flex items-center gap-1 font-semibold text-sm text-neutral-200">
                     <Star className="w-3.5 h-3.5 text-neutral-400" strokeWidth={1.5} />
                     {item.starsAmount} Stars
-                  </span>
-                  <span className="text-[11px] text-neutral-500">
-                    ({item.approxUsd})
                   </span>
                 </div>
 

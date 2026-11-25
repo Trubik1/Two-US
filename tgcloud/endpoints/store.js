@@ -47,14 +47,8 @@ export default async function (input, ctx) {
       throw new EndpointError('Товар не найден', { code: 'NOT_FOUND' });
     }
 
-    const payload = JSON.stringify({
-      userId: user.id,
-      pairId: user.pair_id,
-      itemType: itemType || itemConfig.itemType,
-      itemId: itemConfig.id,
-      starsAmount: itemConfig.starsAmount,
-      nonce: randomId('inv'),
-    });
+    // Keep payload under Telegram's strict 128-byte limit
+    const payload = `${user.id}:${user.pair_id}:${itemConfig.id}`;
 
     const invoiceLink = await api.createInvoiceLink({
       title: itemConfig.title,
