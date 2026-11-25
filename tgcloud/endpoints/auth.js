@@ -1,30 +1,76 @@
 import { EndpointError } from 'sdk';
+import { db, eq } from 'sdk/db';
+import { users, pairs } from '../schema.js';
+import { ensureSeeded } from '../lib/seed.js';
+import { isAdminUser } from '../lib/helpers.js';
 
 export default async function (input, ctx) {
-  const tgUser = ctx.initData?.user || {
-    id: input?.devUserId || 1001,
-    first_name: input?.devName || 'Артём',
-    username: input?.devUsername || 'Trubik1',
-  };
+  await ensureSeeded();
 
-  const isAdmin = Boolean(
-    tgUser.username && tgUser.username.toLowerCase() === 'trubik1'
-  );
+  const tgUser = ctx.initData?.user || (input?.devUserId ? {
+    id: Number(input.devUserId),
+    first_name: input.devName || 'Пользователь',
+    username: input.devUsername || null,
+  } : null);
+
+  if (!tgUser || !tgUser.id) {
+    throw new EndpointError('Unauthorized: Telegram user data required', { code: 'UNAUTHORIZED' });
+  }
+
+  const userId = Number(tgUser.id);
+  const firstName = tgUser.first_name || 'Пользователь';
+  const lastName = tgUser.last_name || null;
+  const username = tgUser.username || null;
+  const photoUrl = tgUser.photo_url || `https://api.dicebear.com/7.x/notionists/svg?seed=${encodeURIComponent(firstName)}&backgroundColor=18181b`;
+
+  const existing = await db.select().from(users).where(eq(users.id, userId)).get();
+
+  if (!existing) {
+    await db.insert(users).values({
+      id: userId,
+      first_name: firstName,
+      last_name: lastName,
+      username,
+      photo_url: photoUrl,
+      pair_id: null,
+      created_at: new Date().toISOString(),
+    }).run();
+  } else {
+    await db.update(users)
+      .set({
+        first_name: firstName,
+        last_name: lastName,
+        username,
+        ...(tgUser.photo_url ? { photo_url: tgUser.photo_url } : {}),
+      })
+      .where(eq(users.id, userId))
+      .run();
+  }
+
+  const user = await db.select().from(users).where(eq(users.id, userId)).get();
+  let pair = null;
+  let partner = null;
+
+  if (user && user.pair_id) {
+    pair = await db.select().from(pairs).where(eq(pairs.id, user.pair_id)).get();
+    if (pair) {
+      const partnerId = pair.user1_id === user.id ? pair.user2_id : pair.user1_id;
+      if (partnerId) {
+        partner = await db.select().from(users).where(eq(users.id, partnerId)).get();
+      }
+    }
+  }
+
+  const adminFlag = isAdminUser(tgUser);
 
   return {
     ok: true,
     user: {
-      id: tgUser.id,
-      first_name: tgUser.first_name,
-      last_name: tgUser.last_name || null,
-      username: tgUser.username || null,
-      photo_url: tgUser.photo_url || `https://api.dicebear.com/7.x/notionists/svg?seed=${tgUser.first_name}&backgroundColor=18181b`,
-      pair_id: null,
-      created_at: new Date().toISOString(),
-      is_admin: isAdmin,
+      ...user,
+      is_admin: adminFlag,
     },
-    pair: null,
-    partner: null,
-    isAdmin,
+    pair,
+    partner,
+    isAdmin: adminFlag,
   };
 }

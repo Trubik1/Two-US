@@ -1,10 +1,81 @@
-import { table, integer, text } from 'sdk/db';
+import { table, integer, text, boolean, index } from 'sdk/db';
 
-// Your database tables go here as named exports. Deploying this file registers the
-// schema; applying the changes (a migration) updates the database.
+export const users = table('users', {
+  id: integer('id').primaryKey(),
+  first_name: text('first_name').notNull(),
+  last_name: text('last_name'),
+  username: text('username'),
+  photo_url: text('photo_url'),
+  pair_id: text('pair_id'),
+  created_at: text('created_at').notNull(),
+});
 
-// Uncomment to define your first table:
-// export const users = table('users', {
-//   id:   integer('id').primaryKey({ autoIncrement: true }),
-//   name: text('name').notNull(),
-// });
+export const pairs = table('pairs', {
+  id: text('id').primaryKey(),
+  user1_id: integer('user1_id').notNull(),
+  user2_id: integer('user2_id'),
+  invite_code: text('invite_code').unique().notNull(),
+  status: text('status').default('pending'),
+  relationship_start_date: text('relationship_start_date'),
+  days_together: integer('days_together').default(1),
+  current_question_index: integer('current_question_index').default(1),
+  created_at: text('created_at').notNull(),
+}, (t) => ({
+  inviteIdx: index('idx_pairs_invite').on(t.invite_code),
+}));
+
+export const questionPacks = table('question_packs', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  description: text('description'),
+  price_stars: integer('price_stars').default(0),
+  icon: text('icon').notNull(),
+  category: text('category').notNull(),
+  badge: text('badge'),
+  is_active: boolean('is_active').default(true),
+});
+
+export const questions = table('questions', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  pack_id: text('pack_id').notNull(),
+  question_text: text('question_text').notNull(),
+  order_num: integer('order_num').notNull(),
+}, (t) => ({
+  packOrderIdx: index('idx_questions_pack_order').on(t.pack_id, t.order_num),
+}));
+
+export const answers = table('answers', {
+  id: text('id').primaryKey(),
+  pair_id: text('pair_id').notNull(),
+  question_id: integer('question_id').notNull(),
+  user_id: integer('user_id').notNull(),
+  answer_text: text('answer_text').notNull(),
+  created_at: text('created_at').notNull(),
+}, (t) => ({
+  pairQIdx: index('idx_answers_pair_q').on(t.pair_id, t.question_id),
+  pairUserIdx: index('idx_answers_pair_user').on(t.pair_id, t.user_id),
+}));
+
+export const purchases = table('purchases', {
+  id: text('id').primaryKey(),
+  user_id: integer('user_id').notNull(),
+  pair_id: text('pair_id').notNull(),
+  item_type: text('item_type').notNull(),
+  item_id: text('item_id'),
+  stars_amount: integer('stars_amount').notNull(),
+  telegram_charge_id: text('telegram_charge_id'),
+  created_at: text('created_at').notNull(),
+}, (t) => ({
+  pairPurIdx: index('idx_purchases_pair').on(t.pair_id),
+}));
+
+export const customQuestions = table('custom_questions', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  pair_id: text('pair_id').notNull(),
+  creator_user_id: integer('creator_user_id').notNull(),
+  question_text: text('question_text').notNull(),
+  status: text('status').default('active'),
+  created_at: text('created_at').notNull(),
+}, (t) => ({
+  pairCustomIdx: index('idx_custom_q_pair').on(t.pair_id, t.status),
+}));

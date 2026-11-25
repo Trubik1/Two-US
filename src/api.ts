@@ -2,14 +2,42 @@ import { User, Pair, TodayQuestionResponse, StoreItem, ArchiveItem } from './typ
 
 const API_BASE = '/api';
 
+const isServerlessEnvironment = () => {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname;
+  const isLocal = host === 'localhost' || host === '127.0.0.1';
+  const hasTgServerless = Boolean((window as any).Telegram?.WebApp?.Serverless?.call);
+  return !isLocal && hasTgServerless;
+};
+
+function callServerless<T = any>(endpoint: string, payload: Record<string, any> = {}): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const sl = (window as any).Telegram?.WebApp?.Serverless;
+    if (!sl?.call) {
+      reject(new Error('Telegram Serverless SDK not available'));
+      return;
+    }
+    sl.call(endpoint, payload, (err: any, result: any) => {
+      if (err) {
+        reject(new Error(err.message || err.description || 'Serverless call failed'));
+      } else {
+        resolve(result as T);
+      }
+    });
+  });
+}
+
 export const api = {
   async auth(params: {
     initData?: string;
     devUserId?: number;
     devName?: string;
     devUsername?: string;
-  }): Promise<{ ok: boolean; user: User; pair: Pair | null; partner: User | null; error?: string }> {
+  }): Promise<{ ok: boolean; user: User; pair: Pair | null; partner: User | null; isAdmin?: boolean; error?: string }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('auth', params);
+      }
       const res = await fetch(`${API_BASE}/auth`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -26,7 +54,7 @@ export const api = {
     const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
     const userId = params.devUserId || tgUser?.id || 1001;
     const name = params.devName || tgUser?.first_name || 'Артём';
-    const username = params.devUsername || tgUser?.username || 'artem_dev';
+    const username = params.devUsername || tgUser?.username || 'Trubik1';
 
     const isTrubik = Boolean((username && username.toLowerCase() === 'trubik1') || userId === 1001);
     return {
@@ -56,6 +84,9 @@ export const api = {
     error?: string;
   }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('pair', { action: 'create', userId, relationshipStartDate });
+      }
       const res = await fetch(`${API_BASE}/pair/create`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -65,7 +96,9 @@ export const api = {
         const data = await res.json();
         if (data && data.ok) return data;
       }
-    } catch {}
+    } catch (e) {
+      console.warn('createPair failed:', e);
+    }
 
     const code = 'PAIR' + String(userId).slice(-4);
     return {
@@ -95,6 +128,9 @@ export const api = {
     error?: string;
   }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('pair', { action: 'info', inviteCode });
+      }
       const res = await fetch(`${API_BASE}/pair/info/${inviteCode}`);
       if (res.ok) {
         const data = await res.json();
@@ -115,25 +151,29 @@ export const api = {
     error?: string;
   }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('pair', { action: 'join', userId, inviteCode, relationshipStartDate });
+      }
       const res = await fetch(`${API_BASE}/pair/join`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId, inviteCode, relationshipStartDate }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.ok) return data;
-      }
-    } catch {}
-
-    return {
-      ok: false,
-      error: 'Не удалось подключиться к паре',
-    };
+      const data = await res.json();
+      return data;
+    } catch (e: any) {
+      return {
+        ok: false,
+        error: e?.message || 'Не удалось подключиться к паре',
+      };
+    }
   },
 
   async updateRelationshipDate(pairId: string, relationshipStartDate: string): Promise<{ ok: boolean; pair?: Pair; error?: string }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('pair', { action: 'update_date', pairId, relationshipStartDate });
+      }
       const res = await fetch(`${API_BASE}/pair/update-date`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -141,11 +181,14 @@ export const api = {
       });
       if (res.ok) return res.json();
     } catch {}
-    return { ok: true };
+    return { ok: false, error: 'Не удалось обновить дату' };
   },
 
   async checkPairStatus(pairId: string): Promise<{ ok: boolean; isPaired?: boolean; status?: string; partner?: User; pair?: Pair }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('pair', { action: 'status', pairId });
+      }
       const res = await fetch(`${API_BASE}/pair/status/${pairId}`);
       if (res.ok) return res.json();
     } catch {}
@@ -154,6 +197,9 @@ export const api = {
 
   async unlinkPair(userId: number): Promise<{ ok: boolean }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('pair', { action: 'unlink', userId });
+      }
       const res = await fetch(`${API_BASE}/pair/unlink`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -166,6 +212,9 @@ export const api = {
 
   async getTodayQuestion(userId: number): Promise<TodayQuestionResponse> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('questions', { action: 'today', userId });
+      }
       const res = await fetch(`${API_BASE}/questions/today?userId=${userId}`);
       if (res.ok) {
         const data = await res.json();
@@ -206,6 +255,9 @@ export const api = {
     error?: string;
   }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('questions', { action: 'answer', userId, questionId, answerText });
+      }
       const res = await fetch(`${API_BASE}/questions/answer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -218,16 +270,20 @@ export const api = {
     } catch {}
 
     return {
-      ok: true,
+      ok: false,
       myAnswer: answerText,
-      partnerAnswered: true,
-      isRevealed: true,
-      partnerAnswer: 'В Исландию смотреть северное сияние и сидеть в термальных источниках! 🇮🇸✨',
+      partnerAnswered: false,
+      isRevealed: false,
+      partnerAnswer: null,
+      error: 'Ошибка сохранения ответа',
     };
   },
 
   async triggerMarathon(userId: number): Promise<{ ok: boolean; message: string; error?: string }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('questions', { action: 'marathon', userId });
+      }
       const res = await fetch(`${API_BASE}/questions/marathon`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -235,7 +291,7 @@ export const api = {
       });
       if (res.ok) return res.json();
     } catch {}
-    return { ok: true, message: 'Марафон активирован!' };
+    return { ok: false, message: 'Ошибка активации марафона' };
   },
 
   async submitCustomQuestion(
@@ -243,6 +299,9 @@ export const api = {
     questionText: string
   ): Promise<{ ok: boolean; message: string; error?: string }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('questions', { action: 'custom', userId, questionText });
+      }
       const res = await fetch(`${API_BASE}/questions/custom`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -250,7 +309,7 @@ export const api = {
       });
       if (res.ok) return res.json();
     } catch {}
-    return { ok: true, message: 'Вопрос успешно сохранен' };
+    return { ok: false, message: 'Ошибка отправки вопроса' };
   },
 
   async getArchive(
@@ -259,6 +318,9 @@ export const api = {
     pack: string = 'all'
   ): Promise<{ ok: boolean; items: ArchiveItem[]; error?: string }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('questions', { action: 'archive', userId, q: search, pack });
+      }
       const query = new URLSearchParams({
         userId: String(userId),
         q: search,
@@ -271,39 +333,14 @@ export const api = {
       }
     } catch {}
 
-    return {
-      ok: true,
-      items: [
-        {
-          id: 1,
-          questionId: 1,
-          questionText: 'Какой момент наших первых свиданий ты вспоминаешь чаще всего?',
-          date: '2026-11-22',
-          packTitle: 'Первые свидания',
-          packCategory: 'memories',
-          myAnswer: 'Как мы пили горячий шоколад под дождем и смеялись над промокшими кроссовками.',
-          partnerAnswer: 'Твой взгляд, когда ты впервые взял меня за руку в парке.',
-          partnerAnswered: true,
-          isRevealed: true,
-        },
-        {
-          id: 2,
-          questionId: 2,
-          questionText: 'Какая наша общая привычка кажется тебе самой милой?',
-          date: '2026-11-21',
-          packTitle: 'Вопрос дня',
-          packCategory: 'daily',
-          myAnswer: 'Обниматься по утрам ровно пять минут перед тем, как вставать.',
-          partnerAnswer: 'Когда мы одновременно произносим одну и ту же фразу!',
-          partnerAnswered: true,
-          isRevealed: true,
-        },
-      ],
-    };
+    return { ok: true, items: [] };
   },
 
   async getStoreItems(userId?: number): Promise<{ ok: boolean; items: StoreItem[]; error?: string }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('store', { action: 'items', userId });
+      }
       const res = await fetch(`${API_BASE}/store/items?userId=${userId || 1001}`);
       if (res.ok) {
         const data = await res.json();
@@ -311,54 +348,7 @@ export const api = {
       }
     } catch {}
 
-    return {
-      ok: true,
-      items: [
-        {
-          id: 'pack_spicy_1',
-          title: '18+ и Близость',
-          description: 'Откровенные вопросы для двоих, раскрывающие желания и фантазии.',
-          price_stars: 25,
-          icon: 'Flame',
-          category: 'spicy',
-          badge: 'HOT',
-          question_count: 20,
-          is_purchased: false,
-        },
-        {
-          id: 'pack_future_1',
-          title: 'Планы и Ценности',
-          description: 'О будущем, деньгах, семье и том, как мы видим нашу совместную жизнь.',
-          price_stars: 15,
-          icon: 'HeartHandshake',
-          category: 'psychology',
-          badge: 'Важное',
-          question_count: 15,
-          is_purchased: false,
-        },
-        {
-          id: 'pack_memories_1',
-          title: 'Первые свидания',
-          description: 'Вспомните, как всё начиналось, первые бабочки в животе и забавные моменты.',
-          price_stars: 10,
-          icon: 'History',
-          category: 'memories',
-          question_count: 15,
-          is_purchased: true,
-        },
-        {
-          id: 'pack_romance_1',
-          title: 'Романтический вечер',
-          description: 'Нежные и глубокие вопросы для свечей, вина и долгого разговора.',
-          price_stars: 20,
-          icon: 'Sparkles',
-          category: 'romance',
-          badge: 'Хит',
-          question_count: 20,
-          is_purchased: false,
-        },
-      ],
-    };
+    return { ok: false, items: [] };
   },
 
   async createInvoice(
@@ -367,6 +357,9 @@ export const api = {
     itemType: string
   ): Promise<{ ok: boolean; invoiceLink?: string; starsAmount?: number; error?: string }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('store', { action: 'create_invoice', userId, itemId, itemType });
+      }
       const res = await fetch(`${API_BASE}/store/create-invoice`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -374,7 +367,7 @@ export const api = {
       });
       if (res.ok) return res.json();
     } catch {}
-    return { ok: true, invoiceLink: `https://t.me/$mock_stars_invoice` };
+    return { ok: false, error: 'Не удалось создать счёт Telegram Stars' };
   },
 
   async mockPurchase(
@@ -383,6 +376,9 @@ export const api = {
     itemType: string
   ): Promise<{ ok: boolean; success?: boolean; message?: string; error?: string }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('store', { action: 'purchase', userId, itemId, itemType });
+      }
       const res = await fetch(`${API_BASE}/store/mock-purchase`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -390,12 +386,15 @@ export const api = {
       });
       if (res.ok) return res.json();
     } catch {}
-    return { ok: true, success: true, message: 'Успешно активировано!' };
+    return { ok: false, error: 'Ошибка активации' };
   },
 
   // Admin Methods (Only for @Trubik1)
   async adminGetStats(userId: number): Promise<{ ok: boolean; stats?: any; pairs?: any[]; users?: any[]; error?: string }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('admin', { action: 'stats', userId });
+      }
       const res = await fetch(`${API_BASE}/admin/stats?userId=${userId}`);
       if (res.ok) return res.json();
     } catch {}
@@ -404,6 +403,9 @@ export const api = {
 
   async adminSetQuestion(userId: number, pairId: string, questionIndex: number): Promise<{ ok: boolean; message?: string; error?: string }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('admin', { action: 'set_question', userId, pairId, questionIndex });
+      }
       const res = await fetch(`${API_BASE}/admin/set-question`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -416,6 +418,9 @@ export const api = {
 
   async adminResetAnswers(userId: number, pairId: string, questionId?: number, targetUserId?: number): Promise<{ ok: boolean; message?: string; error?: string }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('admin', { action: 'reset_answers', userId, pairId, questionId, targetUserId });
+      }
       const res = await fetch(`${API_BASE}/admin/reset-answers`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -428,6 +433,9 @@ export const api = {
 
   async adminForceReveal(userId: number, pairId: string, questionId: number): Promise<{ ok: boolean; message?: string; error?: string }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('admin', { action: 'force_reveal', userId, pairId, questionId });
+      }
       const res = await fetch(`${API_BASE}/admin/force-reveal`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -440,6 +448,9 @@ export const api = {
 
   async adminUnlockAllPacks(userId: number, pairId: string): Promise<{ ok: boolean; message?: string; error?: string }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('admin', { action: 'unlock_all_packs', userId, pairId });
+      }
       const res = await fetch(`${API_BASE}/admin/unlock-all-packs`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -452,6 +463,9 @@ export const api = {
 
   async adminResetPair(userId: number, pairId: string): Promise<{ ok: boolean; message?: string; error?: string }> {
     try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('admin', { action: 'reset_pair', userId, pairId });
+      }
       const res = await fetch(`${API_BASE}/admin/reset-pair`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
