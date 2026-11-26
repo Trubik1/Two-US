@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
-import { Flame, Compass, Send, Zap, Lock, Sparkles, Check, Star, HeartHandshake, History, Smile } from 'lucide-react';
+import { Flame, Compass, Send, Zap, Lock, Sparkles, Check, Star, HeartHandshake, History, Smile, X, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 import { StoreItem, User } from '../types.js';
 import { api } from '../api.js';
 import { tg } from '../utils/telegram.js';
-import { fireHeartsExplosion } from '../utils/confetti.js';
+import { fireHeartsExplosion, fireSuperMatchHearts } from '../utils/confetti.js';
+import { BlindRevealCard } from './BlindRevealCard.js';
+import { AnswerInput } from './AnswerInput.js';
 
 interface StoreViewProps {
   user: User;
+  partner?: User | null;
   items: StoreItem[];
   onRefresh: () => void;
   onOpenCustomQuestion: () => void;
@@ -14,6 +17,7 @@ interface StoreViewProps {
 
 export const StoreView: React.FC<StoreViewProps> = ({
   user,
+  partner = null,
   items,
   onRefresh,
   onOpenCustomQuestion,
@@ -21,6 +25,57 @@ export const StoreView: React.FC<StoreViewProps> = ({
   const [loadingItemId, setLoadingItemId] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [activePackId, setActivePackId] = useState<string | null>(null);
+  const [packData, setPackData] = useState<any>(null);
+  const [packLoading, setPackLoading] = useState(false);
+  const [packSubmitting, setPackSubmitting] = useState(false);
+
+  const openPackModal = async (packId: string, orderNum?: number) => {
+    setActivePackId(packId);
+    setPackLoading(true);
+    try {
+      const res = await api.getPackQuestion(user.id, packId, orderNum);
+      if (res.ok) {
+        setPackData(res);
+      } else {
+        setErrorMessage(res.error || 'Не удалось открыть пак');
+        setActivePackId(null);
+      }
+    } finally {
+      setPackLoading(false);
+    }
+  };
+
+  const handlePackAnswer = async (text: string) => {
+    if (!packData?.question) return;
+    setPackSubmitting(true);
+    try {
+      const res = await api.submitAnswer(user.id, packData.question.id, text);
+      if (res.ok) {
+        setPackData((prev: any) =>
+          prev
+            ? {
+                ...prev,
+                myAnswer: res.myAnswer,
+                partnerAnswered: res.partnerAnswered,
+                isRevealed: res.isRevealed,
+                partnerAnswer: res.partnerAnswer,
+              }
+            : null
+        );
+        if (res.isRevealed) {
+          tg.haptic.notification('success');
+          if (res.partnerAnswer && text.trim().toLowerCase() === res.partnerAnswer.trim().toLowerCase()) {
+            fireSuperMatchHearts();
+          } else {
+            fireHeartsExplosion();
+          }
+        }
+      }
+    } finally {
+      setPackSubmitting(false);
+    }
+  };
 
   const getItemIcon = (iconName: string) => {
     switch (iconName) {
@@ -185,10 +240,13 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 </div>
 
                 {isPurchased ? (
-                  <div className="inline-flex items-center gap-1 text-xs font-medium text-neutral-200">
-                    <Check className="w-3.5 h-3.5 text-white" strokeWidth={1.5} />
-                    <span>Доступно</span>
-                  </div>
+                  <button
+                    onClick={() => openPackModal(item.id)}
+                    className="apple-btn-primary px-4 h-9 text-xs font-semibold gap-1.5"
+                  >
+                    <span>Открыть вопросы</span>
+                    <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  </button>
                 ) : (
                   <button
                     onClick={() => handlePurchase(item)}
@@ -209,6 +267,81 @@ export const StoreView: React.FC<StoreViewProps> = ({
           );
         })}
       </div>
+
+      {/* Pack Questions Modal */}
+      {activePackId && (
+        <div className="fixed inset-0 z-50 bg-[#08080A] flex flex-col animate-fadeIn">
+          <header className="shrink-0 px-4 py-3.5 border-b border-white/10 bg-[#0D0D11]/95 backdrop-blur-xl flex items-center justify-between">
+            <button
+              onClick={() => {
+                setActivePackId(null);
+                setPackData(null);
+              }}
+              className="flex items-center gap-1.5 text-xs font-semibold text-neutral-300 hover:text-white py-1.5 px-2.5 rounded-xl bg-white/[0.06] border border-white/10"
+            >
+              <X className="w-4 h-4" />
+              <span>Закрыть</span>
+            </button>
+            <span className="text-sm font-bold text-white truncate max-w-[180px]">
+              {packData?.question?.pack_title || 'Коллекция тем'}
+            </span>
+            <span className="text-xs text-neutral-400 font-medium">
+              {packData?.question ? `${packData.question.order_num} / ${packData.totalInPack}` : ''}
+            </span>
+          </header>
+
+          <div className="flex-1 overflow-y-auto px-4 py-5 pb-16 max-w-lg w-full mx-auto flex flex-col gap-4">
+            {packLoading || !packData?.question ? (
+              <div className="flex justify-center py-20">
+                <div className="w-7 h-7 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+              </div>
+            ) : (
+              <>
+                <div className="liquid-glass-accent p-6 flex flex-col gap-3">
+                  <div className="flex items-center justify-between text-xs text-neutral-400">
+                    <span>Вопрос #{packData.question.order_num}</span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        disabled={packData.question.order_num <= 1}
+                        onClick={() => openPackModal(activePackId, packData.question.order_num - 1)}
+                        className="p-1.5 rounded-lg bg-white/[0.06] border border-white/12 text-white disabled:opacity-30"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <button
+                        disabled={packData.question.order_num >= packData.totalInPack}
+                        onClick={() => openPackModal(activePackId, packData.question.order_num + 1)}
+                        className="p-1.5 rounded-lg bg-white/[0.06] border border-white/12 text-white disabled:opacity-30"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <h3 className="text-lg font-semibold text-white leading-snug">
+                    {packData.question.question_text}
+                  </h3>
+                </div>
+
+                <BlindRevealCard
+                  partner={partner}
+                  partnerAnswered={packData.partnerAnswered}
+                  partnerAnswer={packData.partnerAnswer}
+                  isRevealed={packData.isRevealed}
+                  myAnswer={packData.myAnswer}
+                  onNudgePartner={() => api.nudgePartner(user.id)}
+                />
+
+                <AnswerInput
+                  myAnswer={packData.myAnswer}
+                  isRevealed={packData.isRevealed}
+                  onSubmit={handlePackAnswer}
+                  isLoading={packSubmitting}
+                />
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -82,6 +82,20 @@ export default async function (input, ctx) {
       }
     }
 
+    // Reuse any existing pending pair created by this user to avoid duplicates on concurrent mounts
+    const existingPending = await db.select().from(pairs).where(eq(pairs.user1_id, userId)).all();
+    const pendingMatch = existingPending.find((p) => !p.user2_id);
+    if (pendingMatch) {
+      await db.update(users).set({ pair_id: pendingMatch.id }).where(eq(users.id, userId)).run();
+      return {
+        ok: true,
+        pair: pendingMatch,
+        inviteCode: pendingMatch.invite_code,
+        botInviteLink: `https://t.me/${BOT_USERNAME}?start=pair_${pendingMatch.invite_code}`,
+        webAppInviteLink: `https://t.me/${BOT_USERNAME}/app?startapp=pair_${pendingMatch.invite_code}`,
+      };
+    }
+
     const pairId = randomId('pair');
     const inviteCode = generateInviteCode();
 

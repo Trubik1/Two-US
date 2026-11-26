@@ -93,6 +93,20 @@ pairRouter.post('/create', (req: Request, res: Response) => {
       }
     }
 
+    // Reuse any existing pending pair for this user to avoid duplicates
+    const existingPending = db.prepare('SELECT * FROM pairs WHERE user1_id = ? AND user2_id IS NULL LIMIT 1').get(userId) as any;
+    if (existingPending) {
+      db.prepare('UPDATE users SET pair_id = ? WHERE id = ?').run(existingPending.id, userId);
+      const botUsername = config.telegramBotUsername.replace('@', '');
+      return res.json({
+        ok: true,
+        pair: existingPending,
+        inviteCode: existingPending.invite_code,
+        botInviteLink: `https://t.me/${botUsername}?start=pair_${existingPending.invite_code}`,
+        webAppInviteLink: `https://t.me/${botUsername}/app?startapp=pair_${existingPending.invite_code}`,
+      });
+    }
+
     const pairId = 'pair_' + crypto.randomUUID();
     const inviteCode = generateInviteCode();
 

@@ -248,7 +248,7 @@ questionsRouter.post('/nudge', async (req: Request, res: Response) => {
   }
 });
 
-// Marathon mode: Unlock next question right now
+// Marathon mode: Unlock next question right now (or finish active custom question)
 questionsRouter.post('/marathon', (req: Request, res: Response) => {
   try {
     const { userId } = req.body;
@@ -257,10 +257,79 @@ questionsRouter.post('/marathon', (req: Request, res: Response) => {
       return res.status(400).json({ ok: false, error: 'Пользователь не в паре' });
     }
 
-    db.prepare('UPDATE pairs SET current_question_index = current_question_index + 1 WHERE id = ?')
-      .run(user.pair_id);
+    const activeCustom = db.prepare(`
+      SELECT id FROM custom_questions WHERE pair_id = ? AND status = 'active' ORDER BY id ASC LIMIT 1
+    `).get(user.pair_id) as any;
+
+    if (activeCustom) {
+      db.prepare(`UPDATE custom_questions SET status = 'completed' WHERE id = ?`).run(activeCustom.id);
+    } else {
+      db.prepare('UPDATE pairs SET current_question_index = current_question_index + 1 WHERE id = ?')
+        .run(user.pair_id);
+    }
 
     res.json({ ok: true, message: 'Следующий вопрос успешно открыт!' });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Get question from a purchased thematic pack
+questionsRouter.get('/pack/:packId', (req: Request, res: Response) => {
+  try {
+    const userId = Number(req.query.userId);
+    const packId = String(req.params.packId || '');
+    const orderNum = Number(req.query.orderNum || 0);
+
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+    if (!user || !user.pair_id) {
+      return res.status(400).json({ ok: false, error: 'Пользователь не в паре' });
+    }
+
+    const purchase = db.prepare('SELECT id FROM purchases WHERE pair_id = ? AND item_id = ?').get(user.pair_id, packId) as any;
+    if (!purchase) {
+      return res.status(403).json({ ok: false, error: 'Этот пак ещё не открыт' });
+    }
+
+    const packRow = db.prepare('SELECT * FROM question_packs WHERE id = ?').get(packId) as any;
+    const packQuestions = db.prepare('SELECT * FROM questions WHERE pack_id = ? ORDER BY order_num ASC').all(packId) as any[];
+    if (!packQuestions.length) {
+      return res.status(404).json({ ok: false, error: 'Вопросы не найдены' });
+    }
+
+    const pair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(user.pair_id) as any;
+    const partnerId = pair ? (pair.user1_id === user.id ? pair.user2_id : pair.user1_id) : null;
+    const pairAnswers = db.prepare('SELECT * FROM answers WHERE pair_id = ?').all(user.pair_id) as any[];
+
+    let targetQ = packQuestions[0];
+    if (orderNum >= 1 && orderNum <= packQuestions.length) {
+      targetQ = packQuestions[orderNum - 1];
+    } else {
+      targetQ = packQuestions.find((q) => !pairAnswers.some((a) => a.question_id === q.id && a.user_id === user.id)) || packQuestions[0];
+    }
+
+    const myAns = pairAnswers.find((a) => a.question_id === targetQ.id && a.user_id === user.id);
+    const partnerAns = partnerId ? pairAnswers.find((a) => a.question_id === targetQ.id && a.user_id === partnerId) : null;
+    const myAnswer = myAns ? myAns.answer_text : null;
+    const partnerAnswered = Boolean(partnerAns);
+    const isRevealed = Boolean(myAnswer && partnerAnswered);
+
+    res.json({
+      ok: true,
+      question: {
+        id: targetQ.id,
+        pack_id: targetQ.pack_id,
+        pack_title: packRow?.title || 'Тематический пак',
+        pack_icon: packRow?.icon || 'Sparkles',
+        question_text: targetQ.question_text,
+        order_num: targetQ.order_num,
+      },
+      totalInPack: packQuestions.length,
+      myAnswer,
+      partnerAnswered,
+      isRevealed,
+      partnerAnswer: isRevealed ? partnerAns.answer_text : null,
+    });
   } catch (err: any) {
     res.status(500).json({ ok: false, error: err.message });
   }

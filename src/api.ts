@@ -294,6 +294,33 @@ export const api = {
     return { ok: false, error: 'Не удалось отправить напоминание' };
   },
 
+  async getPackQuestion(
+    userId: number,
+    packId: string,
+    orderNum?: number
+  ): Promise<{
+    ok: boolean;
+    question?: any;
+    totalInPack?: number;
+    myAnswer?: string | null;
+    partnerAnswered?: boolean;
+    isRevealed?: boolean;
+    partnerAnswer?: string | null;
+    error?: string;
+  }> {
+    try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('questions', { action: 'pack_question', userId, packId, orderNum });
+      }
+      const q = new URLSearchParams({ userId: String(userId) });
+      if (orderNum) q.set('orderNum', String(orderNum));
+      const res = await fetch(`${API_BASE}/questions/pack/${packId}?${q.toString()}`);
+      return res.json();
+    } catch {
+      return { ok: false, error: 'Не удалось загрузить вопрос пака' };
+    }
+  },
+
   async triggerMarathon(userId: number): Promise<{ ok: boolean; message: string; error?: string }> {
     try {
       if (isServerlessEnvironment()) {

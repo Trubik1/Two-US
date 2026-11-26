@@ -1,6 +1,6 @@
 import { EndpointError } from 'sdk';
 import { db, eq, and, asc } from 'sdk/db';
-import { users, pairs, questions, questionPacks, answers, customQuestions } from '../schema.js';
+import { users, pairs, questions, questionPacks, answers, customQuestions, purchases } from '../schema.js';
 import { ensureSeeded } from '../lib/seed.js';
 import { APP_URL, calculateDaysTogether, randomId, sendTelegramNotification } from '../lib/helpers.js';
 
@@ -212,12 +212,85 @@ export default async function (input, ctx) {
   }
 
   if (action === 'marathon') {
-    await db.update(pairs)
-      .set({ current_question_index: (pair.current_question_index || 1) + 1 })
-      .where(eq(pairs.id, pair.id))
-      .run();
+    const activeCustom = await db.select().from(customQuestions)
+      .where(and(eq(customQuestions.pair_id, pair.id), eq(customQuestions.status, 'active')))
+      .orderBy(asc(customQuestions.id))
+      .get();
+
+    if (activeCustom) {
+      await db.update(customQuestions)
+        .set({ status: 'completed' })
+        .where(eq(customQuestions.id, activeCustom.id))
+        .run();
+    } else {
+      await db.update(pairs)
+        .set({ current_question_index: (pair.current_question_index || 1) + 1 })
+        .where(eq(pairs.id, pair.id))
+        .run();
+    }
 
     return { ok: true, message: 'Следующий вопрос успешно открыт!' };
+  }
+
+  if (action === 'pack_question') {
+    const packId = String(input?.packId || '');
+    if (!packId) throw new EndpointError('packId required', { code: 'BAD_REQUEST' });
+
+    const purchase = await db.select().from(purchases)
+      .where(and(eq(purchases.pair_id, pair.id), eq(purchases.item_id, packId)))
+      .get();
+    if (!purchase) {
+      throw new EndpointError('Этот пак ещё не открыт', { code: 'NOT_PURCHASED' });
+    }
+
+    const packRow = await db.select().from(questionPacks).where(eq(questionPacks.id, packId)).get();
+    const packQuestions = await db.select().from(questions)
+      .where(eq(questions.pack_id, packId))
+      .orderBy(asc(questions.order_num))
+      .all();
+
+    if (!packQuestions.length) {
+      throw new EndpointError('Вопросы пака не найдены', { code: 'NO_QUESTIONS' });
+    }
+
+    const pairAnswers = await db.select().from(answers).where(eq(answers.pair_id, pair.id)).all();
+    let targetQ = null;
+    const requestedOrder = Number(input?.orderNum || 0);
+
+    if (requestedOrder >= 1 && requestedOrder <= packQuestions.length) {
+      targetQ = packQuestions[requestedOrder - 1];
+    } else {
+      // Find first question in pack where current user hasn't answered yet, or first question
+      targetQ = packQuestions.find((q) =>
+        !pairAnswers.some((a) => a.question_id === q.id && a.user_id === user.id)
+      ) || packQuestions[0];
+    }
+
+    const myAns = pairAnswers.find((a) => a.question_id === targetQ.id && a.user_id === user.id);
+    const partnerAns = partnerId
+      ? pairAnswers.find((a) => a.question_id === targetQ.id && a.user_id === partnerId)
+      : null;
+
+    const myAnswer = myAns ? myAns.answer_text : null;
+    const partnerAnswered = Boolean(partnerAns);
+    const isRevealed = Boolean(myAnswer && partnerAnswered);
+
+    return {
+      ok: true,
+      question: {
+        id: targetQ.id,
+        pack_id: targetQ.pack_id,
+        pack_title: packRow?.title || 'Тематический пак',
+        pack_icon: packRow?.icon || 'Sparkles',
+        question_text: targetQ.question_text,
+        order_num: targetQ.order_num,
+      },
+      totalInPack: packQuestions.length,
+      myAnswer,
+      partnerAnswered,
+      isRevealed,
+      partnerAnswer: isRevealed ? partnerAns.answer_text : null,
+    };
   }
 
   if (action === 'custom') {
@@ -254,22 +327,43 @@ export default async function (input, ctx) {
 
     const allQuestions = await db.select().from(questions).all();
     const allPacks = await db.select().from(questionPacks).all();
+    const allCustom = await db.select().from(customQuestions).where(eq(customQuestions.pair_id, pair.id)).all();
 
     const qMap = new Map(allQuestions.map((q) => [q.id, q]));
+    const cMap = new Map(allCustom.map((cq) => [-cq.id, cq]));
     const pMap = new Map(allPacks.map((p) => [p.id, p]));
     const grouped = new Map();
 
     for (const ans of pairAnswers) {
-      const q = qMap.get(ans.question_id);
-      if (!q) continue;
-      const p = pMap.get(q.pack_id);
+      let qTitle = '';
+      let packId = '';
+      let packTitle = '';
+      let packIcon = 'Sparkles';
+
+      if (ans.question_id < 0) {
+        const cq = cMap.get(ans.question_id);
+        if (!cq) continue;
+        qTitle = cq.question_text;
+        packId = 'custom_secret';
+        packTitle = '💌 Секретный вопрос';
+        packIcon = 'Lock';
+      } else {
+        const q = qMap.get(ans.question_id);
+        if (!q) continue;
+        const p = pMap.get(q.pack_id);
+        qTitle = q.question_text;
+        packId = q.pack_id;
+        packTitle = p?.title || 'Вопрос дня';
+        packIcon = p?.icon || 'Sparkles';
+      }
+
       if (!grouped.has(ans.question_id)) {
         grouped.set(ans.question_id, {
-          question_id: q.id,
-          pack_id: q.pack_id,
-          question_text: q.question_text,
-          pack_title: p?.title || 'Вопрос дня',
-          pack_icon: p?.icon || 'Sparkles',
+          question_id: ans.question_id,
+          pack_id: packId,
+          question_text: qTitle,
+          pack_title: packTitle,
+          pack_icon: packIcon,
           my_answer: null,
           my_answer_date: null,
           partner_answer: null,

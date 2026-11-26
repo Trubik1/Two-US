@@ -1,10 +1,10 @@
 export interface User {
   id: number;
   first_name: string;
-  last_name?: string;
-  username?: string;
+  last_name?: string | null;
+  username?: string | null;
   photo_url?: string;
-  pair_id?: string;
+  pair_id?: string | null;
   is_admin?: boolean;
   created_at?: string;
 }
@@ -51,7 +51,7 @@ export interface StoreItem {
   title: string;
   description: string;
   starsAmount: number;
-  approxUsd: string;
+  approxUsd?: string;
   icon: string;
   badge: string;
   color: string;

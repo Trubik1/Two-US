@@ -196,6 +196,18 @@ describe('Couple Q&A Automated Test Suite', () => {
     assert.equal(checkUser1.data.isRevealed, true);
     assert.equal(checkUser1.data.myAnswer, ans1);
     assert.equal(checkUser1.data.partnerAnswer, ans2);
+
+    // Editing answer after reveal must be blocked
+    const editAfterReveal = await apiCall('/api/questions/answer', {
+      method: 'POST',
+      body: JSON.stringify({
+        userId: user1Id,
+        questionId,
+        answerText: 'Попытка подменить ответ',
+      }),
+    });
+    assert.equal(editAfterReveal.status, 400);
+    assert.equal(editAfterReveal.data.ok, false);
   });
 
   test('10. Store returns all 5 thematic question packs', async () => {
@@ -308,6 +320,13 @@ describe('Couple Q&A Automated Test Suite', () => {
     for (const item of packs) {
       assert.equal(item.isPurchased, true, `Pack ${item.id} should be marked purchased`);
     }
+
+    // Playable thematic pack question retrieval
+    const packQ = await apiCall(`/api/questions/pack/spicy_18?userId=${user1Id}`, { method: 'GET' });
+    assert.equal(packQ.status, 200);
+    assert.equal(packQ.data.ok, true);
+    assert.equal(packQ.data.question.pack_id, 'spicy_18');
+    assert.ok(packQ.data.totalInPack >= 20);
   });
 
   test('17. Admin unlinks/resets pair: accounts become free to test again', async () => {

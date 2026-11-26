@@ -256,7 +256,7 @@ export const App: React.FC = () => {
   // Load Store Items with Fail-Safe Fallback
   const loadStoreItems = useCallback(async () => {
     try {
-      const res = await api.getStoreItems();
+      const res = await api.getStoreItems(user?.id);
       if (res && res.ok && res.items && res.items.length > 0) {
         setStoreItems(res.items);
         return;
@@ -268,61 +268,61 @@ export const App: React.FC = () => {
     setStoreItems([
       {
         id: 'spicy_18',
+        itemType: 'pack',
         title: '18+ и близость',
         description: '30 откровенных тем: скрытые фантазии, триггеры влечения, чувственность и страсть.',
-        price_stars: 25,
+        starsAmount: 25,
         icon: 'Flame',
-        category: 'spicy',
         badge: 'HOT',
-        question_count: 30,
-        is_purchased: false,
+        color: 'from-neutral-800 to-neutral-900',
+        isPurchased: false,
       },
       {
         id: 'psychology_deep',
+        itemType: 'pack',
         title: 'Психология и уязвимость',
         description: '25 глубоких тем: безопасная близость, триггеры, бережное примирение и снятие масок.',
-        price_stars: 20,
+        starsAmount: 25,
         icon: 'HeartHandshake',
-        category: 'psychology',
         badge: 'Глубокое',
-        question_count: 25,
-        is_purchased: false,
+        color: 'from-neutral-800 to-neutral-900',
+        isPurchased: false,
       },
       {
         id: 'future_values',
+        itemType: 'pack',
         title: 'Планы и ценности',
         description: '25 тем о будущем: совместный бюджет, дом мечты, дети, карьера и жизненные ориентиры.',
-        price_stars: 15,
+        starsAmount: 15,
         icon: 'Compass',
-        category: 'psychology',
         badge: 'Важное',
-        question_count: 25,
-        is_purchased: false,
+        color: 'from-neutral-800 to-neutral-900',
+        isPurchased: false,
       },
       {
         id: 'memories_early',
+        itemType: 'pack',
         title: 'Первые свидания',
         description: '20 тем ностальгии: первые бабочки в животе, тайные мысли тех дней и забавные неловкости.',
-        price_stars: 10,
+        starsAmount: 15,
         icon: 'History',
-        category: 'memories',
         badge: 'Ностальгия',
-        question_count: 20,
-        is_purchased: false,
+        color: 'from-neutral-800 to-neutral-900',
+        isPurchased: false,
       },
       {
         id: 'fun_quirks',
+        itemType: 'pack',
         title: 'Быт и юмор',
         description: '20 забавных тем: домашние мемы, смешные споры за одеяло, привычки и лёгкий смех.',
-        price_stars: 10,
+        starsAmount: 15,
         icon: 'Smile',
-        category: 'fun',
         badge: 'Юмор',
-        question_count: 20,
-        is_purchased: false,
+        color: 'from-neutral-800 to-neutral-900',
+        isPurchased: false,
       },
     ]);
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
     if (user?.pair_id) {
@@ -371,7 +371,7 @@ export const App: React.FC = () => {
     await loadTodayQuestion();
   };
 
-  if (isLoading && !user) {
+  if (isLoading || !user) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-black">
         <div className="w-10 h-10 rounded-full border-2 border-white/20 border-t-white animate-spin mb-4" />
@@ -466,6 +466,7 @@ export const App: React.FC = () => {
               <div className="w-1/4 h-full overflow-y-auto overflow-x-hidden no-scrollbar flex-shrink-0 min-w-0">
                 <StoreView
                   user={user}
+                  partner={partner}
                   items={storeItems}
                   onRefresh={loadStoreItems}
                   onOpenCustomQuestion={() => setIsCustomQuestionOpen(true)}
@@ -634,9 +635,11 @@ export const App: React.FC = () => {
           user={user}
           pair={pair}
           partner={partner}
+          activeQuestionId={todayData?.question?.id}
           onRefreshData={() => {
             initAuth(user.id, user.first_name);
             loadTodayQuestion();
+            loadStoreItems();
           }}
         />
       )}

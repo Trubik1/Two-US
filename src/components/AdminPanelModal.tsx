@@ -25,6 +25,7 @@ interface AdminPanelModalProps {
   user: User;
   pair: Pair | null;
   partner: User | null;
+  activeQuestionId?: number;
   onRefreshData: () => void;
 }
 
@@ -34,6 +35,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   user,
   pair,
   partner,
+  activeQuestionId,
   onRefreshData,
 }) => {
   const [activeTab, setActiveTab] = useState<'controls' | 'directory'>('controls');
@@ -122,7 +124,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     if (!pair?.id) return notifyError('Пара не подключена');
     setLoading(true);
     try {
-      const res = await api.adminForceReveal(user.id, pair.id, pair.current_question_index);
+      const targetQId = activeQuestionId ?? pair.current_question_index;
+      const res = await api.adminForceReveal(user.id, pair.id, targetQId);
       if (res.ok) notifySuccess('Ответы раскрыты!');
       else notifyError(res.error || 'Ошибка');
     } finally {
