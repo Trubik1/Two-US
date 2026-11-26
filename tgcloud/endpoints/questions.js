@@ -124,6 +124,9 @@ export default async function (input, ctx) {
     if (questionId === undefined || !answerText) {
       throw new EndpointError('Необходимо указать текст ответа', { code: 'EMPTY_ANSWER' });
     }
+    if (answerText.length > 400) {
+      throw new EndpointError('Ответ не должен превышать 400 символов', { code: 'ANSWER_TOO_LONG' });
+    }
 
     const existing = await db.select().from(answers)
       .where(and(eq(answers.pair_id, pair.id), eq(answers.question_id, Number(questionId)), eq(answers.user_id, user.id)))
@@ -297,6 +300,9 @@ export default async function (input, ctx) {
     const questionText = input?.questionText?.trim();
     if (!questionText) {
       throw new EndpointError('Вопрос не может быть пустым', { code: 'EMPTY_QUESTION' });
+    }
+    if (questionText.length > 200) {
+      throw new EndpointError('Вопрос не должен превышать 200 символов', { code: 'QUESTION_TOO_LONG' });
     }
 
     await db.insert(customQuestions).values({

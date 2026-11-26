@@ -139,6 +139,9 @@ questionsRouter.post('/answer', async (req: Request, res: Response) => {
     if (!userId || questionId === undefined || !answerText?.trim()) {
       return res.status(400).json({ ok: false, error: 'Необходимо указать текст ответа' });
     }
+    if (answerText.trim().length > 400) {
+      return res.status(400).json({ ok: false, error: 'Ответ не должен превышать 400 символов' });
+    }
 
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
     if (!user || !user.pair_id) {

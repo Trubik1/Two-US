@@ -65,9 +65,6 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
         <label className="text-xs font-medium text-neutral-300">
           Ваш ответ
         </label>
-        <span className="text-[11px] text-neutral-500">
-          {text.length} симв.
-        </span>
       </div>
 
       <div className="relative">
@@ -77,7 +74,7 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
           onChange={(e) => setText(e.target.value)}
           placeholder="Напишите свои мысли... Ответ будет виден только вашей половинке."
           className="w-full p-4 rounded-2xl bg-white/[0.04] border border-white/12 text-white placeholder-neutral-500 focus:outline-none focus:border-white/30 focus:ring-1 focus:ring-white/20 transition-all resize-none text-sm leading-relaxed"
-          maxLength={1000}
+          maxLength={400}
         />
       </div>
 

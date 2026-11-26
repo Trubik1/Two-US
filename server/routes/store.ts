@@ -61,10 +61,10 @@ export const STORE_ITEMS_CONFIG = [
     id: 'marathon',
     itemType: 'marathon',
     title: 'Следующий вопрос',
-    description: 'Снятие таймера: открывает новый вопрос прямо сейчас, не дожидаясь следующего вечера.',
-    starsAmount: 15,
+    description: 'Снятие таймера: открывает новый вопрос прямо сейчас, не дожидаясь завтра.',
+    starsAmount: 5,
     icon: 'Zap',
-    badge: 'Без ожидания',
+    badge: '',
     color: 'from-neutral-800 to-neutral-900',
   },
   {
@@ -74,7 +74,7 @@ export const STORE_ITEMS_CONFIG = [
     description: 'Задайте свой персональный вопрос партнеру под видом вопроса дня со слепым взаимным ответом.',
     starsAmount: 25,
     icon: 'Lock',
-    badge: 'Персональное',
+    badge: '',
     color: 'from-neutral-800 to-neutral-900',
   },
 ];

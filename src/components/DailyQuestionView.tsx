@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Zap, Star } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Zap, Star, Lock } from 'lucide-react';
 import { Question, User } from '../types.js';
 import { DailyQuestionCard } from './DailyQuestionCard.js';
 import { BlindRevealCard } from './BlindRevealCard.js';
@@ -22,6 +22,17 @@ interface DailyQuestionViewProps {
   onOpenStore: () => void;
 }
 
+function getCountdownToMidnight(): string {
+  const now = new Date();
+  const midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0);
+  const diffSec = Math.max(0, Math.floor((midnight.getTime() - now.getTime()) / 1000));
+  const h = String(Math.floor(diffSec / 3600)).padStart(2, '0');
+  const m = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
+  const s = String(diffSec % 60).padStart(2, '0');
+  return `${h}:${m}:${s}`;
+}
+
 export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
   user,
   partner,
@@ -36,6 +47,15 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [marathonLoading, setMarathonLoading] = useState(false);
+  const [countdown, setCountdown] = useState(getCountdownToMidnight);
+
+  useEffect(() => {
+    if (!isRevealed) return;
+    const timer = setInterval(() => {
+      setCountdown(getCountdownToMidnight());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isRevealed]);
 
   const handleSubmit = async (text: string) => {
     setIsSubmitting(true);
@@ -89,7 +109,7 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
       {/* 1. Today's Question Card */}
       <DailyQuestionCard question={question} pairIndex={pairIndex} />
 
-      {/* 2. My Answer Input Form (Primary action right below the question) */}
+      {/* 2. My Answer Input Form */}
       <div className="flex flex-col gap-1.5">
         <AnswerInput
           myAnswer={myAnswer}
@@ -116,37 +136,48 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
         />
       </div>
 
-      {/* 4. Upsell: Marathon Mode button */}
-      <div className="mt-2 p-4 liquid-glass flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center text-neutral-300 shrink-0">
-            <Zap className="w-4 h-4" strokeWidth={1.5} />
-          </div>
-          <div>
-            <div className="font-semibold text-xs text-white">
-              Хотите ещё один вопрос?
-            </div>
-            <div className="text-[11px] text-neutral-400">
-              Открыть следующий без ожидания вечера
-            </div>
-          </div>
-        </div>
+      {/* 4. Next Question Chained Lock Card (visible after both answered) */}
+      {isRevealed && (
+        <div className="mt-1 liquid-glass p-6 relative overflow-hidden flex flex-col items-center text-center gap-3.5 border border-white/15">
+          {/* Stylized crossed metallic chains overlay */}
+          <div
+            className="pointer-events-none absolute inset-0 opacity-20"
+            style={{
+              backgroundImage:
+                'repeating-linear-gradient(28deg, transparent, transparent 14px, rgba(255,255,255,0.22) 14px, rgba(255,255,255,0.22) 17px), repeating-linear-gradient(-28deg, transparent, transparent 14px, rgba(255,255,255,0.22) 14px, rgba(255,255,255,0.22) 17px)',
+            }}
+          />
 
-        <button
-          onClick={handleMarathonClick}
-          disabled={marathonLoading}
-          className="apple-btn-glass px-3.5 h-9 text-xs font-semibold gap-1.5 shrink-0"
-        >
-          {marathonLoading ? (
-            '...'
-          ) : (
-            <>
-              <Star className="w-3.5 h-3.5 text-neutral-300" strokeWidth={1.5} />
-              <span>15 Stars</span>
-            </>
-          )}
-        </button>
-      </div>
+          <div className="relative z-10 w-12 h-12 rounded-2xl bg-black/70 border border-white/25 flex items-center justify-center shadow-lg">
+            <Lock className="w-5 h-5 text-white" strokeWidth={1.75} />
+          </div>
+
+          <div className="relative z-10 flex flex-col gap-1">
+            <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-semibold">
+              Следующий вопрос под замком
+            </span>
+            <div className="text-3xl font-bold tracking-wider text-white font-mono tabular-nums">
+              {countdown}
+            </div>
+          </div>
+
+          <button
+            onClick={handleMarathonClick}
+            disabled={marathonLoading}
+            className="relative z-10 apple-btn-primary w-full h-11 text-xs font-semibold gap-2 shadow-xl"
+          >
+            {marathonLoading ? (
+              <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
+            ) : (
+              <>
+                <Zap className="w-4 h-4" strokeWidth={2} />
+                <span>Открыть досрочно · 5</span>
+                <Star className="w-3.5 h-3.5" strokeWidth={2} />
+              </>
+            )}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

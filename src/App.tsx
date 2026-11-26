@@ -569,13 +569,6 @@ export const App: React.FC = () => {
                         </div>
                       )}
                     </div>
-
-                    <button
-                      onClick={() => setIsCustomQuestionOpen(true)}
-                      className="apple-btn-glass w-full text-xs font-semibold gap-2 hover:bg-white/12"
-                    >
-                      <span>Задать тайный вопрос (25 Stars)</span>
-                    </button>
                   </div>
                 </div>
               </div>
