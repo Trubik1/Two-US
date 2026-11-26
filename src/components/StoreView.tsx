@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Flame, Compass, Send, Zap, Lock, Sparkles, Check, Star, HeartHandshake, History, Smile, X, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
+import { Flame, Compass, Send, Zap, Lock, Sparkles, Check, HeartHandshake, History, Smile, X, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
+import { TelegramStarIcon } from './TelegramStarIcon.js';
 import { StoreItem, User } from '../types.js';
 import { api } from '../api.js';
 import { tg } from '../utils/telegram.js';
@@ -166,7 +167,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
       <div className="liquid-glass-accent p-6 sm:p-7 relative overflow-hidden">
         <div className="flex items-center gap-2 mb-2">
           <span className="glass-pill px-3 py-1 text-[11px] font-medium text-neutral-200 flex items-center gap-1.5 shadow-sm">
-            <Star className="w-3.5 h-3.5 text-neutral-300" strokeWidth={1.5} />
+            <TelegramStarIcon className="w-3.5 h-3.5" />
             <span>Telegram Stars</span>
           </span>
         </div>
@@ -237,8 +238,8 @@ export const StoreView: React.FC<StoreViewProps> = ({
               {/* Item Bottom row: Price and Button */}
               <div className="flex items-center justify-between pt-3 border-t border-white/8">
                 <div className="flex items-baseline gap-1.5">
-                  <span className="flex items-center gap-1 font-semibold text-sm text-neutral-200">
-                    <Star className="w-3.5 h-3.5 text-neutral-400" strokeWidth={1.5} />
+                  <span className="flex items-center gap-1.5 font-semibold text-sm text-neutral-200">
+                    <TelegramStarIcon className="w-4 h-4" />
                     {item.starsAmount} Stars
                   </span>
                 </div>
@@ -308,8 +309,8 @@ export const StoreView: React.FC<StoreViewProps> = ({
                   </div>
                 </div>
                 <div className="flex items-center justify-between pt-3 border-t border-white/8">
-                  <span className="flex items-center gap-1 font-semibold text-sm text-neutral-200">
-                    <Star className="w-3.5 h-3.5 text-neutral-400" strokeWidth={1.5} />
+                  <span className="flex items-center gap-1.5 font-semibold text-sm text-neutral-200">
+                    <TelegramStarIcon className="w-4 h-4" />
                     {item.starsAmount} Stars
                   </span>
                   <button

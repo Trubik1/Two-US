@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { X, Lock, Send, Star } from 'lucide-react';
+import { X, Lock, Send } from 'lucide-react';
+import { TelegramStarIcon } from './TelegramStarIcon.js';
 import { User } from '../types.js';
 import { api } from '../api.js';
 import { tg } from '../utils/telegram.js';
@@ -81,8 +82,8 @@ export const CustomQuestionModal: React.FC<CustomQuestionModalProps> = ({
             <Lock className="w-5 h-5" strokeWidth={1.5} />
           </div>
 
-          <div className="flex items-center gap-1 text-[11px] font-medium text-neutral-300 mb-1 bg-white/[0.04] border border-white/[0.08] px-2.5 py-0.5 rounded-full">
-            <Star className="w-3 h-3 text-neutral-400" strokeWidth={1.5} />
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-neutral-300 mb-1 bg-white/[0.04] border border-white/[0.08] px-2.5 py-0.5 rounded-full">
+            <TelegramStarIcon className="w-3.5 h-3.5" />
             <span>25 Stars</span>
           </div>
 

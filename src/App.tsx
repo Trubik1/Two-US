@@ -50,7 +50,9 @@ export const App: React.FC = () => {
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
 
-  const startDrag = (clientX: number, clientY: number, target: HTMLElement) => {
+  const activePointerId = React.useRef<number | null>(null);
+
+  const startDrag = (clientX: number, clientY: number, target: HTMLElement, pointerId?: number) => {
     if (
       target.tagName === 'INPUT' ||
       target.tagName === 'TEXTAREA' ||
@@ -62,9 +64,10 @@ export const App: React.FC = () => {
     touchStartX.current = clientX;
     touchStartY.current = clientY;
     touchLockedAxis.current = null;
+    activePointerId.current = pointerId ?? null;
   };
 
-  const moveDrag = (clientX: number, clientY: number) => {
+  const moveDrag = (clientX: number, clientY: number, currentTarget?: HTMLElement, pointerId?: number) => {
     if (touchStartX.current === null || touchStartY.current === null) return;
     let dx = clientX - touchStartX.current;
     const dy = clientY - touchStartY.current;
@@ -74,6 +77,11 @@ export const App: React.FC = () => {
       if (Math.abs(dx) > Math.abs(dy) * 1.1) {
         touchLockedAxis.current = 'x';
         setIsDragging(true);
+        if (currentTarget && pointerId !== undefined) {
+          try {
+            currentTarget.setPointerCapture(pointerId);
+          } catch {}
+        }
       } else {
         touchLockedAxis.current = 'y';
         return;
@@ -88,10 +96,15 @@ export const App: React.FC = () => {
     }
   };
 
-  const endDrag = () => {
+  const endDrag = (e?: React.PointerEvent) => {
+    if (e && activePointerId.current !== null) {
+      try {
+        (e.currentTarget as HTMLElement).releasePointerCapture(activePointerId.current);
+      } catch {}
+    }
     if (touchLockedAxis.current === 'x') {
       const width = sliderRef.current?.clientWidth || window.innerWidth || 375;
-      const threshold = Math.min(60, width * 0.15);
+      const threshold = Math.min(55, width * 0.14);
       if (dragOffset < -threshold && activeTabIndex < tabOrder.length - 1) {
         tg.haptic.selection();
         setCurrentTab(tabOrder[activeTabIndex + 1]);
@@ -103,17 +116,18 @@ export const App: React.FC = () => {
     touchStartX.current = null;
     touchStartY.current = null;
     touchLockedAxis.current = null;
+    activePointerId.current = null;
     setIsDragging(false);
     setDragOffset(0);
   };
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    startDrag(e.clientX, e.clientY, e.target as HTMLElement);
+    startDrag(e.clientX, e.clientY, e.target as HTMLElement, e.pointerId);
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
-    moveDrag(e.clientX, e.clientY);
+    moveDrag(e.clientX, e.clientY, e.currentTarget as HTMLElement, e.pointerId);
   };
 
   const viewportWidth = sliderRef.current?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 375);
@@ -428,6 +442,7 @@ export const App: React.FC = () => {
             onPointerMove={handlePointerMove}
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
+            onDragStart={(e) => e.preventDefault()}
           >
             <div
               className="flex h-full w-[400%]"

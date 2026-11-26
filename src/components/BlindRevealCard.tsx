@@ -58,13 +58,9 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
             </span>
           </div>
 
-          {isExactMatch ? (
+          {isExactMatch && (
             <span className="text-[11px] font-semibold text-rose-300 bg-rose-500/15 border border-rose-500/30 px-2.5 py-0.5 rounded-full">
               💞 100% совпадение
-            </span>
-          ) : (
-            <span className="text-[11px] font-medium text-neutral-300 bg-white/[0.08] border border-white/[0.14] px-2.5 py-0.5 rounded-full shadow-sm">
-              Открыто
             </span>
           )}
         </div>

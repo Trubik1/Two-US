@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Zap, Star, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { Question, User } from '../types.js';
 import { DailyQuestionCard } from './DailyQuestionCard.js';
 import { BlindRevealCard } from './BlindRevealCard.js';
 import { AnswerInput } from './AnswerInput.js';
+import { TelegramStarIcon } from './TelegramStarIcon.js';
 import { tg } from '../utils/telegram.js';
 import { api } from '../api.js';
 import { fireRevealConfetti, fireSuperMatchHearts } from '../utils/confetti.js';
@@ -106,39 +107,9 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
 
   return (
     <div className="w-full max-w-lg mx-auto px-4 pb-32 pt-2 flex flex-col gap-4 animate-fadeIn">
-      {/* 1. Today's Question Card */}
-      <DailyQuestionCard question={question} pairIndex={pairIndex} />
-
-      {/* 2. My Answer Input Form */}
-      <div className="flex flex-col gap-1.5">
-        <AnswerInput
-          myAnswer={myAnswer}
-          isRevealed={isRevealed}
-          onSubmit={handleSubmit}
-          isLoading={isSubmitting}
-        />
-      </div>
-
-      {/* 3. Partner's Answer (Blind Reveal or Revealed) */}
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between px-1">
-          <span className="text-xs font-medium text-neutral-400">
-            Ответ партнера
-          </span>
-        </div>
-        <BlindRevealCard
-          partner={partner}
-          partnerAnswered={partnerAnswered}
-          partnerAnswer={partnerAnswer}
-          isRevealed={isRevealed}
-          myAnswer={myAnswer}
-          onNudgePartner={() => api.nudgePartner(user.id)}
-        />
-      </div>
-
-      {/* 4. Next Question Chained Lock Card (visible after both answered) */}
+      {/* 1. Next Question Chained Lock Card AT THE VERY TOP when both answered */}
       {isRevealed && (
-        <div className="mt-1 liquid-glass p-6 relative overflow-hidden flex flex-col items-center text-center gap-3.5 border border-white/15">
+        <div className="liquid-glass p-6 relative overflow-hidden flex flex-col items-center text-center gap-3.5 border border-white/15">
           {/* Stylized crossed metallic chains overlay */}
           <div
             className="pointer-events-none absolute inset-0 opacity-20"
@@ -164,20 +135,49 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
           <button
             onClick={handleMarathonClick}
             disabled={marathonLoading}
-            className="relative z-10 apple-btn-primary w-full h-11 text-xs font-semibold gap-2 shadow-xl"
+            className="relative z-10 apple-btn-primary w-full h-11 text-xs font-semibold gap-1.5 shadow-xl"
           >
             {marathonLoading ? (
               <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
             ) : (
               <>
-                <Zap className="w-4 h-4" strokeWidth={2} />
                 <span>Открыть досрочно · 5</span>
-                <Star className="w-3.5 h-3.5" strokeWidth={2} />
+                <TelegramStarIcon className="w-4 h-4" />
               </>
             )}
           </button>
         </div>
       )}
+
+      {/* 2. Today's Question Card */}
+      <DailyQuestionCard question={question} pairIndex={pairIndex} />
+
+      {/* 3. My Answer Input Form */}
+      <div className="flex flex-col gap-1.5">
+        <AnswerInput
+          myAnswer={myAnswer}
+          isRevealed={isRevealed}
+          onSubmit={handleSubmit}
+          isLoading={isSubmitting}
+        />
+      </div>
+
+      {/* 4. Partner's Answer (Blind Reveal or Revealed) */}
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-xs font-medium text-neutral-400">
+            Ответ партнера
+          </span>
+        </div>
+        <BlindRevealCard
+          partner={partner}
+          partnerAnswered={partnerAnswered}
+          partnerAnswer={partnerAnswer}
+          isRevealed={isRevealed}
+          myAnswer={myAnswer}
+          onNudgePartner={() => api.nudgePartner(user.id)}
+        />
+      </div>
     </div>
   );
 };
