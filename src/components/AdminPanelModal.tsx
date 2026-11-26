@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import {
   ArrowLeft,
   Shield,
-  Eye,
   RotateCcw,
   Unlock,
   UserX,
@@ -344,15 +343,6 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   <span>Сбросить партнёра</span>
                 </button>
               </div>
-
-              <button
-                onClick={handleForceReveal}
-                disabled={loading || !pair}
-                className="w-full py-2.5 px-3 rounded-xl bg-white/[0.08] border border-white/16 text-xs font-semibold text-white flex items-center justify-center gap-1.5 disabled:opacity-40"
-              >
-                <Eye className="w-3.5 h-3.5" />
-                <span>Снять блюр (Reveal)</span>
-              </button>
             </div>
 
             {/* Packs & Animations */}

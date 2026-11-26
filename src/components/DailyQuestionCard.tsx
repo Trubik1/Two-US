@@ -7,12 +7,7 @@ interface DailyQuestionCardProps {
   pairIndex: number;
 }
 
-export const DailyQuestionCard: React.FC<DailyQuestionCardProps> = ({ question, pairIndex }) => {
-  const todayFormatted = new Intl.DateTimeFormat('ru-RU', {
-    day: 'numeric',
-    month: 'long',
-  }).format(new Date());
-
+export const DailyQuestionCard: React.FC<DailyQuestionCardProps> = ({ question }) => {
   const getPackIcon = () => {
     switch (question.pack_id) {
       case 'spicy_18':
@@ -40,10 +35,6 @@ export const DailyQuestionCard: React.FC<DailyQuestionCardProps> = ({ question, 
         <span className="glass-pill px-3 py-1 text-[11px] font-medium tracking-wide text-neutral-200 bg-white/[0.08] border border-white/14 flex items-center gap-1.5 shadow-sm">
           {getPackIcon()}
           <span>{question.pack_title || 'Вопрос дня'}</span>
-        </span>
-
-        <span className="text-[11px] font-medium text-neutral-400">
-          {todayFormatted} · #{question.order_num || pairIndex}
         </span>
       </div>
 

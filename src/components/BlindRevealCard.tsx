@@ -37,7 +37,11 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
   // 1. Both answered -> Full Reveal
   if (isRevealed && partnerAnswer) {
     const isExactMatch = Boolean(
-      myAnswer && myAnswer.trim().toLowerCase() === partnerAnswer.trim().toLowerCase()
+      myAnswer &&
+        partnerAnswer &&
+        !myAnswer.startsWith('🔒 [') &&
+        myAnswer.trim().length > 0 &&
+        myAnswer.trim().toLowerCase() === partnerAnswer.trim().toLowerCase()
     );
 
     return (

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Flame, Compass, Send, Zap, Lock, Sparkles, Check, Star, HeartHandshake, History, Smile, X, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 import { StoreItem, User } from '../types.js';
 import { api } from '../api.js';
@@ -329,8 +330,8 @@ export const StoreView: React.FC<StoreViewProps> = ({
         </div>
       )}
 
-      {/* Pack Questions Modal */}
-      {activePackId && (
+      {/* Pack Questions Modal (Portaled to body to avoid parent transform offset) */}
+      {activePackId && createPortal(
         <div className="fixed inset-0 z-50 bg-[#08080A] flex flex-col animate-fadeIn">
           <header className="shrink-0 px-4 py-3.5 border-b border-white/10 bg-[#0D0D11]/95 backdrop-blur-xl flex items-center justify-between">
             <button
@@ -401,7 +402,8 @@ export const StoreView: React.FC<StoreViewProps> = ({
               </>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

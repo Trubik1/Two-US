@@ -42,7 +42,7 @@ export const App: React.FC = () => {
   const tabOrder: NavTab[] = ['today', 'archive', 'store', 'pair'];
   const activeTabIndex = Math.max(0, tabOrder.indexOf(currentTab));
 
-  // Touch Swipe Gesture Support (Real-time finger-tracking slider)
+  // Touch & Pointer Swipe Gesture Support (Works on Mobile Touch + Telegram Desktop Mouse)
   const touchStartX = React.useRef<number | null>(null);
   const touchStartY = React.useRef<number | null>(null);
   const touchLockedAxis = React.useRef<'x' | 'y' | null>(null);
@@ -50,8 +50,7 @@ export const App: React.FC = () => {
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    const target = e.target as HTMLElement;
+  const startDrag = (clientX: number, clientY: number, target: HTMLElement) => {
     if (
       target.tagName === 'INPUT' ||
       target.tagName === 'TEXTAREA' ||
@@ -60,19 +59,19 @@ export const App: React.FC = () => {
     ) {
       return;
     }
-    touchStartX.current = e.touches[0].clientX;
-    touchStartY.current = e.touches[0].clientY;
+    touchStartX.current = clientX;
+    touchStartY.current = clientY;
     touchLockedAxis.current = null;
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
+  const moveDrag = (clientX: number, clientY: number) => {
     if (touchStartX.current === null || touchStartY.current === null) return;
-    let dx = e.touches[0].clientX - touchStartX.current;
-    const dy = e.touches[0].clientY - touchStartY.current;
+    let dx = clientX - touchStartX.current;
+    const dy = clientY - touchStartY.current;
 
     if (!touchLockedAxis.current) {
       if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-      if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+      if (Math.abs(dx) > Math.abs(dy) * 1.1) {
         touchLockedAxis.current = 'x';
         setIsDragging(true);
       } else {
@@ -82,7 +81,6 @@ export const App: React.FC = () => {
     }
 
     if (touchLockedAxis.current === 'x') {
-      // Edge rubber-band resistance
       if ((activeTabIndex === 0 && dx > 0) || (activeTabIndex === tabOrder.length - 1 && dx < 0)) {
         dx *= 0.25;
       }
@@ -90,10 +88,10 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleTouchEnd = () => {
+  const endDrag = () => {
     if (touchLockedAxis.current === 'x') {
       const width = sliderRef.current?.clientWidth || window.innerWidth || 375;
-      const threshold = Math.min(65, width * 0.16);
+      const threshold = Math.min(60, width * 0.15);
       if (dragOffset < -threshold && activeTabIndex < tabOrder.length - 1) {
         tg.haptic.selection();
         setCurrentTab(tabOrder[activeTabIndex + 1]);
@@ -107,6 +105,15 @@ export const App: React.FC = () => {
     touchLockedAxis.current = null;
     setIsDragging(false);
     setDragOffset(0);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    startDrag(e.clientX, e.clientY, e.target as HTMLElement);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    moveDrag(e.clientX, e.clientY);
   };
 
   const viewportWidth = sliderRef.current?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 375);
@@ -416,11 +423,11 @@ export const App: React.FC = () => {
           /* Horizontal Slider Track for Tab Pages */
           <div
             ref={sliderRef}
-            className="w-full h-full overflow-hidden touch-pan-y"
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
-            onTouchCancel={handleTouchEnd}
+            className="w-full h-full overflow-hidden touch-pan-y select-none"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
           >
             <div
               className="flex h-full w-[400%]"
@@ -568,13 +575,6 @@ export const App: React.FC = () => {
                       className="apple-btn-glass w-full text-xs font-semibold gap-2 hover:bg-white/12"
                     >
                       <span>Задать тайный вопрос (25 Stars)</span>
-                    </button>
-
-                    <button
-                      onClick={() => setIsPairModalOpen(true)}
-                      className="w-full h-11 rounded-xl bg-white/[0.05] border border-white/12 text-neutral-200 text-xs font-semibold hover:text-white hover:bg-white/12 transition-colors shadow-sm"
-                    >
-                      <span>Ссылка и код подключения пары</span>
                     </button>
                   </div>
                 </div>

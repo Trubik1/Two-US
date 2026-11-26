@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, Calendar, Clock, X } from 'lucide-react';
 import { ArchiveItem, User } from '../types.js';
 import { api } from '../api.js';
@@ -144,6 +145,8 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({ user, partner, refresh
             const isExactMatch = Boolean(
               item.my_answer &&
                 item.partner_answer &&
+                !item.my_answer.startsWith('🔒 [') &&
+                item.my_answer.trim().length > 0 &&
                 item.my_answer.trim().toLowerCase() === item.partner_answer.trim().toLowerCase()
             );
 
@@ -177,8 +180,8 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({ user, partner, refresh
         </div>
       )}
 
-      {/* Detail Modal for Selected Square */}
-      {selectedItem && (
+      {/* Detail Modal for Selected Square (Portaled to body to avoid parent transform offset) */}
+      {selectedItem && createPortal(
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl animate-fadeIn"
           onClick={() => setSelectedItem(null)}
@@ -230,7 +233,8 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({ user, partner, refresh
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
