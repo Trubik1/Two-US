@@ -4,7 +4,7 @@ import { users, pairs, answers, purchases } from '../schema.js';
 import { isAdminUser, randomId, sendTelegramNotification, EFFECTS } from '../lib/helpers.js';
 
 export default async function (input, ctx) {
-  const tgUser = ctx.initData?.user || (input?.userId ? await db.select().from(users).where(eq(users.id, Number(input.userId))).get() : null);
+  const tgUser = ctx.initData?.user;
 
   if (!isAdminUser(tgUser)) {
     throw new EndpointError('Forbidden: Admin access only', { code: 'FORBIDDEN' });

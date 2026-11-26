@@ -21,13 +21,15 @@ pairRouter.get('/info/:code', (req: Request, res: Response) => {
       return res.status(404).json({ ok: false, error: 'Код пары не найден' });
     }
 
-    const inviter = db.prepare('SELECT id, first_name, last_name, username, photo_url FROM users WHERE id = ?').get(pair.user1_id) as any;
+    const inviter = db.prepare('SELECT first_name, photo_url FROM users WHERE id = ?').get(pair.user1_id) as any;
 
     res.json({
       ok: true,
       inviteCode: pair.invite_code,
       relationshipStartDate: pair.relationship_start_date || null,
-      inviter: inviter || { id: pair.user1_id, first_name: 'Партнёр' },
+      inviter: inviter
+        ? { first_name: inviter.first_name, photo_url: inviter.photo_url }
+        : { first_name: 'Партнёр' },
     });
   } catch (err: any) {
     res.status(500).json({ ok: false, error: err.message });
@@ -38,10 +40,15 @@ pairRouter.get('/info/:code', (req: Request, res: Response) => {
 pairRouter.get('/status/:id', (req: Request, res: Response) => {
   try {
     const pairId = String(req.params.id || '');
+    const userId = Number(req.query.userId || 0);
     const pair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(pairId) as any;
 
     if (!pair) {
       return res.status(404).json({ ok: false, error: 'Пара не найдена' });
+    }
+
+    if (!userId || (pair.user1_id !== userId && pair.user2_id !== userId)) {
+      return res.status(403).json({ ok: false, error: 'Forbidden' });
     }
 
     let partner: any = null;
@@ -157,13 +164,20 @@ pairRouter.post('/join', async (req: Request, res: Response) => {
     }
 
     const finalStartDate = relationshipStartDate || pair.relationship_start_date || null;
+    if (finalStartDate && !/^\d{4}-\d{2}-\d{2}$/.test(String(finalStartDate))) {
+      return res.status(400).json({ ok: false, error: 'Некорректный формат даты (YYYY-MM-DD)' });
+    }
 
-    // Link user2 and mark status as accepted
-    db.prepare(`
+    // Atomic conditional update to prevent join race condition
+    const upd = db.prepare(`
       UPDATE pairs 
       SET user2_id = ?, status = 'accepted', relationship_start_date = ? 
-      WHERE id = ?
-    `).run(Number(userId), finalStartDate, pair.id);
+      WHERE id = ? AND (user2_id IS NULL OR user2_id = ?)
+    `).run(Number(userId), finalStartDate, pair.id, Number(userId));
+
+    if (!upd.changes) {
+      return res.status(400).json({ ok: false, error: 'К этой паре уже подключен другой партнер' });
+    }
 
     db.prepare('UPDATE users SET pair_id = ? WHERE id = ?').run(pair.id, Number(userId));
 
@@ -201,9 +215,20 @@ pairRouter.post('/join', async (req: Request, res: Response) => {
 // 4. Update relationship start date
 pairRouter.post('/update-date', (req: Request, res: Response) => {
   try {
-    const { pairId, relationshipStartDate } = req.body;
+    const { userId, pairId, relationshipStartDate } = req.body;
     if (!pairId || !relationshipStartDate) {
       return res.status(400).json({ ok: false, error: 'pairId and relationshipStartDate are required' });
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(relationshipStartDate))) {
+      return res.status(400).json({ ok: false, error: 'Некорректный формат даты (YYYY-MM-DD)' });
+    }
+
+    const pair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(pairId) as any;
+    if (!pair) {
+      return res.status(404).json({ ok: false, error: 'Пара не найдена' });
+    }
+    if (!userId || (pair.user1_id !== Number(userId) && pair.user2_id !== Number(userId))) {
+      return res.status(403).json({ ok: false, error: 'Forbidden' });
     }
 
     db.prepare('UPDATE pairs SET relationship_start_date = ? WHERE id = ?').run(relationshipStartDate, pairId);
@@ -211,7 +236,8 @@ pairRouter.post('/update-date', (req: Request, res: Response) => {
 
     res.json({ ok: true, pair: updatedPair });
   } catch (err: any) {
-    res.status(500).json({ ok: false, error: err.message });
+    console.error('Update date error:', err);
+    res.status(500).json({ ok: false, error: 'Внутренняя ошибка сервера' });
   }
 });
 

@@ -127,11 +127,11 @@ export const StoreView: React.FC<StoreViewProps> = ({
         const status = await tg.openInvoice(invoiceRes.invoiceLink);
 
         if (status === 'paid') {
-          await api.mockPurchase(user.id, item.id, item.itemType);
+          if (isLocalDev) await api.mockPurchase(user.id, item.id, item.itemType);
           tg.haptic.notification('success');
           fireHeartsExplosion();
           setSuccessMessage(`Коллекция «${item.title}» активирована`);
-          onRefresh();
+          setTimeout(() => onRefresh(), 600);
         } else if (status === 'cancelled') {
           tg.haptic.notification('warning');
         } else {

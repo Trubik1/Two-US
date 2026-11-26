@@ -554,7 +554,7 @@ export const App: React.FC = () => {
                               setIsSavingDate(true);
                               tg.haptic.impact('medium');
                               try {
-                                await api.updateRelationshipDate(pair.id, startDateInput);
+                                await api.updateRelationshipDate(pair.id, startDateInput, user.id);
                                 setPair((prev) => (prev ? { ...prev, relationship_start_date: startDateInput } : null));
                                 setIsEditingDate(false);
                                 tg.haptic.notification('success');

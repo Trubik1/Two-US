@@ -2,13 +2,13 @@ import { EndpointError } from 'sdk';
 import { db, eq, and, asc } from 'sdk/db';
 import { users, pairs, questions, questionPacks, answers, customQuestions, purchases } from '../schema.js';
 import { ensureSeeded } from '../lib/seed.js';
-import { APP_URL, calculateDaysTogether, randomId, sendTelegramNotification } from '../lib/helpers.js';
+import { APP_URL, calculateDaysTogether, escapeHtml, randomId, sendTelegramNotification } from '../lib/helpers.js';
 
 export default async function (input, ctx) {
   await ensureSeeded();
 
   const action = input?.action || 'today';
-  const callerId = ctx.initData?.user?.id || input?.userId;
+  const callerId = ctx.initData?.user?.id;
   if (!callerId) {
     throw new EndpointError('Unauthorized', { code: 'UNAUTHORIZED' });
   }
@@ -168,14 +168,16 @@ export default async function (input, ctx) {
 
     if (partnerId) {
       const btn = { inline_keyboard: [[{ text: '✨ Смотреть результаты', web_app: { url: APP_URL } }]] };
+      const safeName = escapeHtml(user.first_name);
+      const safeAnswer = escapeHtml(answerText);
       if (isMatch) {
-        const matchMsg = `💞 <b>100% СОВПАДЕНИЕ!</b> ❤️❤️❤️\n\nВы ответили абсолютно одинаково («${answerText}»)! Настоящая телепатия 💖✨`;
+        const matchMsg = `💞 <b>100% СОВПАДЕНИЕ!</b> ❤️❤️❤️\n\nВы ответили абсолютно одинаково («${safeAnswer}»)! Настоящая телепатия 💖✨`;
         await sendTelegramNotification(partnerId, matchMsg, btn);
         await sendTelegramNotification(user.id, matchMsg, btn);
       } else if (isRevealed) {
         await sendTelegramNotification(
           partnerId,
-          `✨ <b>Магия сработала!</b>\n\n${user.first_name} только что ответил(а) на вопрос дня! Оба ответа готовы — заходи смотреть результаты! 🥂`,
+          `✨ <b>Магия сработала!</b>\n\n${safeName} только что ответил(а) на вопрос дня! Оба ответа готовы — заходи смотреть результаты! 🥂`,
           btn
         );
         await sendTelegramNotification(
@@ -186,7 +188,7 @@ export default async function (input, ctx) {
       } else {
         await sendTelegramNotification(
           partnerId,
-          `🤫 <b>Твоя половинка уже ответила!</b>\n\n${user.first_name} оставил(а) свой тайный ответ. Напиши свой, чтобы сорвать замок и прочитать! 🔒`,
+          `🤫 <b>Твоя половинка уже ответила!</b>\n\n${safeName} оставил(а) свой тайный ответ. Напиши свой, чтобы сорвать замок и прочитать! 🔒`,
           { inline_keyboard: [[{ text: '✨ Открыть Two Us', web_app: { url: APP_URL } }]] }
         );
       }
@@ -208,7 +210,7 @@ export default async function (input, ctx) {
     }
     await sendTelegramNotification(
       partnerId,
-      `💌 <b>${user.first_name} ждёт твоего ответа!</b>\n\nЗайди в Two Us и ответь на Вопрос Дня, чтобы вы оба увидели ответы друг друга 🔒✨`,
+      `💌 <b>${escapeHtml(user.first_name)} ждёт твоего ответа!</b>\n\nЗайди в Two Us и ответь на Вопрос Дня, чтобы вы оба увидели ответы друг друга 🔒✨`,
       { inline_keyboard: [[{ text: '✨ Ответить сейчас', web_app: { url: APP_URL } }]] }
     );
     return { ok: true, message: 'Напоминание отправлено партнеру!' };
@@ -316,7 +318,7 @@ export default async function (input, ctx) {
     if (partnerId) {
       await sendTelegramNotification(
         partnerId,
-        `💌 <b>Секретный вопрос!</b>\n\n${user.first_name} задал(а) тебе личный вопрос со слепым ответом! Зайди в приложение, чтобы ответить 🔒`,
+        `💌 <b>Секретный вопрос!</b>\n\n${escapeHtml(user.first_name)} задал(а) тебе личный вопрос со слепым ответом! Зайди в приложение, чтобы ответить 🔒`,
         { inline_keyboard: [[{ text: '💌 Ответить на вопрос', web_app: { url: APP_URL } }]] }
       );
     }

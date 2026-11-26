@@ -87,10 +87,10 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
       if (invoiceRes.ok && invoiceRes.invoiceLink) {
         const status = await tg.openInvoice(invoiceRes.invoiceLink);
         if (status === 'paid') {
-          await api.mockPurchase(user.id, 'marathon', 'marathon');
+          if (isLocalDev) await api.mockPurchase(user.id, 'marathon', 'marathon');
           tg.haptic.notification('success');
           fireRevealConfetti();
-          onTriggerMarathon();
+          setTimeout(() => onTriggerMarathon(), 600);
         }
       } else if (isLocalDev) {
         await api.mockPurchase(user.id, 'marathon', 'marathon');

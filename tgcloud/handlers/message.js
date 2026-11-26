@@ -1,7 +1,7 @@
 import { api } from 'sdk';
 import { db, eq, sql } from 'sdk/db';
 import { users, pairs, purchases } from '../schema.js';
-import { APP_URL, EFFECTS, randomId } from '../lib/helpers.js';
+import { APP_URL, EFFECTS, escapeHtml, randomId } from '../lib/helpers.js';
 
 export default async function (message, ctx) {
   const chatId = message.chat.id;
@@ -101,7 +101,7 @@ export default async function (message, ctx) {
 
     await api.sendMessage({
       chat_id: chatId,
-      text: `💖 <b>${inviterName} приглашает тебя в пару в Two Us!</b>\n\nКаждый день один глубокий вопрос для вас двоих со слепыми ответами 🔒\n\nНажмите кнопку ниже, чтобы подтвердить пару и начать:`,
+      text: `💖 <b>${escapeHtml(inviterName)} приглашает тебя в пару в Two Us!</b>\n\nКаждый день один глубокий вопрос для вас двоих со слепыми ответами 🔒\n\nНажмите кнопку ниже, чтобы подтвердить пару и начать:`,
       parse_mode: 'HTML',
       message_effect_id: EFFECTS.HEART,
       reply_markup: {

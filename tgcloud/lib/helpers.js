@@ -1,4 +1,5 @@
 import { api } from 'sdk';
+export { escapeHtml, isValidDateStr, isAdminUser } from './security.js';
 
 export const APP_URL = 'https://app9127420400.tgcloud.ai';
 export const BOT_USERNAME = 'two_us_bot';
@@ -8,14 +9,6 @@ export const EFFECTS = {
   PARTY: '5046509860389126442',
   FIRE: '5104841245755180586',
 };
-
-export function isAdminUser(tgUser) {
-  if (!tgUser) return false;
-  return Boolean(
-    (tgUser.username && tgUser.username.toLowerCase() === 'trubik1') ||
-    tgUser.id === 1001
-  );
-}
 
 export function calculateDaysTogether(pair) {
   const ref = pair?.relationship_start_date || pair?.created_at;

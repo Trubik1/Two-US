@@ -188,7 +188,7 @@ export const api = {
     }
   },
 
-  async updateRelationshipDate(pairId: string, relationshipStartDate: string): Promise<{ ok: boolean; pair?: Pair; error?: string }> {
+  async updateRelationshipDate(pairId: string, relationshipStartDate: string, userId?: number): Promise<{ ok: boolean; pair?: Pair; error?: string }> {
     try {
       if (isServerlessEnvironment()) {
         return await callServerless('pair', { action: 'update_date', pairId, relationshipStartDate });
@@ -196,19 +196,19 @@ export const api = {
       const res = await fetch(`${API_BASE}/pair/update-date`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pairId, relationshipStartDate }),
+        body: JSON.stringify({ userId, pairId, relationshipStartDate }),
       });
       if (res.ok) return res.json();
     } catch {}
     return { ok: false, error: 'Не удалось обновить дату' };
   },
 
-  async checkPairStatus(pairId: string): Promise<{ ok: boolean; isPaired?: boolean; status?: string; partner?: User; pair?: Pair }> {
+  async checkPairStatus(pairId: string, userId?: number): Promise<{ ok: boolean; isPaired?: boolean; status?: string; partner?: User; pair?: Pair }> {
     try {
       if (isServerlessEnvironment()) {
         return await callServerless('pair', { action: 'status', pairId });
       }
-      const res = await fetch(`${API_BASE}/pair/status/${pairId}`);
+      const res = await fetch(`${API_BASE}/pair/status/${pairId}?userId=${userId || ''}`);
       if (res.ok) return res.json();
     } catch {}
     return { ok: false };

@@ -128,6 +128,7 @@ describe('Couple Q&A Automated Test Suite', () => {
     const { status, data } = await apiCall('/api/pair/update-date', {
       method: 'POST',
       body: JSON.stringify({
+        userId: user1Id,
         pairId,
         relationshipStartDate: newDate,
       }),

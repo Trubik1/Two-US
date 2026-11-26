@@ -6,7 +6,7 @@ import { randomId } from '../lib/helpers.js';
 
 export default async function (input, ctx) {
   const action = input?.action || 'items';
-  const callerId = ctx.initData?.user?.id || input?.userId;
+  const callerId = ctx.initData?.user?.id;
 
   if (action === 'items') {
     const purchasedIds = new Set();
@@ -62,39 +62,6 @@ export default async function (input, ctx) {
       ok: true,
       invoiceLink,
       starsAmount: itemConfig.starsAmount,
-    };
-  }
-
-  if (action === 'purchase') {
-    const { itemId, itemType } = input || {};
-    const itemConfig = STORE_ITEMS_CONFIG.find((i) => i.id === itemId);
-    const amount = itemConfig ? itemConfig.starsAmount : 25;
-
-    await db.insert(purchases).values({
-      id: randomId('pur'),
-      user_id: user.id,
-      pair_id: user.pair_id,
-      item_type: itemType || itemConfig?.itemType || 'pack',
-      item_id: itemId,
-      stars_amount: amount,
-      telegram_charge_id: `manual_${Date.now()}`,
-      created_at: new Date().toISOString(),
-    }).run();
-
-    if (itemType === 'marathon' || itemId === 'marathon') {
-      const pair = await db.select().from(pairs).where(eq(pairs.id, user.pair_id)).get();
-      if (pair) {
-        await db.update(pairs)
-          .set({ current_question_index: (pair.current_question_index || 1) + 1 })
-          .where(eq(pairs.id, pair.id))
-          .run();
-      }
-    }
-
-    return {
-      ok: true,
-      success: true,
-      message: `Покупка «${itemConfig?.title || itemId}» успешно активирована!`,
     };
   }
 

@@ -1,17 +1,23 @@
 import { EndpointError } from 'sdk';
-import { db, eq, sql } from 'sdk/db';
+import { db, eq, and, sql } from 'sdk/db';
 import { users, pairs } from '../schema.js';
 import {
   APP_URL,
   BOT_USERNAME,
+  escapeHtml,
   generateInviteCode,
+  isValidDateStr,
   randomId,
   sendTelegramNotification,
 } from '../lib/helpers.js';
 
 export default async function (input, ctx) {
   const action = input?.action || 'status';
-  const callerId = ctx.initData?.user?.id || input?.userId;
+  const callerId = ctx.initData?.user?.id;
+  if (!callerId) {
+    throw new EndpointError('Unauthorized', { code: 'UNAUTHORIZED' });
+  }
+  const userId = Number(callerId);
 
   if (action === 'info') {
     const rawCode = String(input?.inviteCode || '').trim().toUpperCase().replace(/^PAIR_/, '');
@@ -26,7 +32,9 @@ export default async function (input, ctx) {
       ok: true,
       inviteCode: pair.invite_code,
       relationshipStartDate: pair.relationship_start_date || null,
-      inviter: inviter || { id: pair.user1_id, first_name: 'Партнёр' },
+      inviter: inviter
+        ? { first_name: inviter.first_name, photo_url: inviter.photo_url }
+        : { first_name: 'Партнёр' },
     };
   }
 
@@ -36,6 +44,10 @@ export default async function (input, ctx) {
 
     const pair = await db.select().from(pairs).where(eq(pairs.id, pairId)).get();
     if (!pair) throw new EndpointError('Пара не найдена', { code: 'NOT_FOUND' });
+
+    if (pair.user1_id !== userId && pair.user2_id !== userId) {
+      throw new EndpointError('Forbidden', { code: 'FORBIDDEN' });
+    }
 
     let partner = null;
     if (pair.user2_id) {
@@ -50,11 +62,6 @@ export default async function (input, ctx) {
       pair,
     };
   }
-
-  if (!callerId) {
-    throw new EndpointError('Unauthorized', { code: 'UNAUTHORIZED' });
-  }
-  const userId = Number(callerId);
 
   if (action === 'create') {
     const user = await db.select().from(users).where(eq(users.id, userId)).get();
@@ -138,15 +145,22 @@ export default async function (input, ctx) {
     }
 
     const finalStartDate = input?.relationshipStartDate || pair.relationship_start_date || null;
+    if (finalStartDate && !isValidDateStr(finalStartDate)) {
+      throw new EndpointError('Некорректный формат даты (YYYY-MM-DD)', { code: 'BAD_DATE' });
+    }
 
-    await db.update(pairs)
+    const upd = await db.update(pairs)
       .set({
         user2_id: userId,
         status: 'accepted',
         relationship_start_date: finalStartDate,
       })
-      .where(eq(pairs.id, pair.id))
+      .where(and(eq(pairs.id, pair.id), sql`(${pairs.user2_id} IS NULL OR ${pairs.user2_id} = ${userId})`))
       .run();
+
+    if (!upd.rowsAffected) {
+      throw new EndpointError('К этой паре уже подключен другой партнер', { code: 'ALREADY_PAIRED' });
+    }
 
     await db.update(users).set({ pair_id: pair.id }).where(eq(users.id, userId)).run();
 
@@ -156,7 +170,7 @@ export default async function (input, ctx) {
 
     await sendTelegramNotification(
       pair.user1_id,
-      `💖 <b>Поздравляем! Ваша пара подтверждена!</b>\n\n${currentUser?.first_name || 'Ваш партнер'} принял(а) приглашение. Теперь у вас общее пространство вопросов дня со слепыми ответами 🔒✨`,
+      `💖 <b>Поздравляем! Ваша пара подтверждена!</b>\n\n${escapeHtml(currentUser?.first_name || 'Ваш партнер')} принял(а) приглашение. Теперь у вас общее пространство вопросов дня со слепыми ответами 🔒✨`,
       {
         inline_keyboard: [[{ text: '✨ Открыть Two Us', web_app: { url: APP_URL } }]],
       }
@@ -173,6 +187,14 @@ export default async function (input, ctx) {
     const { pairId, relationshipStartDate } = input || {};
     if (!pairId || !relationshipStartDate) {
       throw new EndpointError('pairId and relationshipStartDate required', { code: 'BAD_REQUEST' });
+    }
+    if (!isValidDateStr(relationshipStartDate)) {
+      throw new EndpointError('Некорректный формат даты (YYYY-MM-DD)', { code: 'BAD_DATE' });
+    }
+
+    const existingPair = await db.select().from(pairs).where(eq(pairs.id, pairId)).get();
+    if (!existingPair || (existingPair.user1_id !== userId && existingPair.user2_id !== userId)) {
+      throw new EndpointError('Forbidden', { code: 'FORBIDDEN' });
     }
 
     await db.update(pairs)

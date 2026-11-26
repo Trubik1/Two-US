@@ -1,0 +1,147 @@
+import test, { describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { app } from '../server/index.js';
+
+let server: http.Server;
+let baseUrl: string;
+
+before(async () => {
+  await new Promise<void>((resolve) => {
+    server = app.listen(0, () => {
+      const addr = server.address();
+      if (addr && typeof addr === 'object') {
+        baseUrl = `http://127.0.0.1:${addr.port}`;
+      }
+      resolve();
+    });
+  });
+});
+
+after(async () => {
+  await new Promise<void>((resolve) => {
+    server.close(() => resolve());
+  });
+});
+
+async function apiCall(endpoint: string, options: RequestInit = {}) {
+  const url = `${baseUrl}${endpoint}`;
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(options.headers || {}),
+  };
+  const res = await fetch(url, { ...options, headers });
+  const data = await res.json();
+  return { status: res.status, ok: res.ok, data };
+}
+
+describe('Security Audit & Regression Test Suite', () => {
+  const user1Id = 3001;
+  const user2Id = 3002;
+  const attackerId = 3999;
+  let pairId: string;
+  let inviteCode: string;
+
+  test('Setup: register 3 users and create active pair between 3001 & 3002', async () => {
+    await apiCall('/api/auth', {
+      method: 'POST',
+      body: JSON.stringify({ devUserId: user1Id, devUsername: 'sec_u1', devName: 'User1' }),
+    });
+    await apiCall('/api/auth', {
+      method: 'POST',
+      body: JSON.stringify({ devUserId: user2Id, devUsername: 'sec_u2', devName: 'User2' }),
+    });
+    await apiCall('/api/auth', {
+      method: 'POST',
+      body: JSON.stringify({ devUserId: attackerId, devUsername: 'Trubik1_fake', devName: '<script>alert(1)</script>' }),
+    });
+
+    const cRes = await apiCall('/api/pair/create', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id }),
+    });
+    assert.equal(cRes.status, 200);
+    pairId = cRes.data.pair.id;
+    inviteCode = cRes.data.inviteCode;
+
+    const jRes = await apiCall('/api/pair/join', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user2Id, inviteCode, relationshipStartDate: '2024-01-15' }),
+    });
+    assert.equal(jRes.status, 200);
+  });
+
+  test('SEC-1 (IDOR): attacker cannot update relationshipStartDate of another couple', async () => {
+    const res = await apiCall('/api/pair/update-date', {
+      method: 'POST',
+      body: JSON.stringify({
+        userId: attackerId,
+        pairId,
+        relationshipStartDate: '2020-01-01',
+      }),
+    });
+    assert.equal(res.status, 403, 'Must reject update-date from non-member with 403');
+  });
+
+  test('SEC-2 (IDOR): attacker cannot read pair status of another couple', async () => {
+    const res = await apiCall(`/api/pair/status/${pairId}?userId=${attackerId}`, {
+      method: 'GET',
+    });
+    assert.equal(res.status, 403, 'Must reject pair status lookup from non-member with 403');
+  });
+
+  test('SEC-3 (Data Exposure): pair/info/:code only exposes minimal inviter fields (no username/last_name/id)', async () => {
+    const res = await apiCall(`/api/pair/info/${inviteCode}`, { method: 'GET' });
+    assert.equal(res.status, 200);
+    assert.equal(res.data.inviter.username, undefined, 'username must NOT be leaked in public invite preview');
+    assert.equal(res.data.inviter.last_name, undefined, 'last_name must NOT be leaked in public invite preview');
+    assert.ok(res.data.inviter.first_name);
+  });
+
+  test('SEC-4 (Input Validation): invalid relationshipStartDate format is rejected with 400', async () => {
+    const res = await apiCall('/api/pair/update-date', {
+      method: 'POST',
+      body: JSON.stringify({
+        userId: user1Id,
+        pairId,
+        relationshipStartDate: 'not-a-valid-date',
+      }),
+    });
+    assert.equal(res.status, 400, 'Must reject malformed date string');
+  });
+
+  test('SEC-5 (Admin Spoofing): fake admin username Trubik1_fake or wrong ID is rejected with 403', async () => {
+    const res = await apiCall(`/api/admin/stats?userId=${attackerId}`, { method: 'GET' });
+    assert.equal(res.status, 403);
+  });
+
+  test('SEC-6 (Race Condition / Already Paired): 3rd user cannot hijack an already-paired inviteCode', async () => {
+    const res = await apiCall('/api/pair/join', {
+      method: 'POST',
+      body: JSON.stringify({ userId: attackerId, inviteCode }),
+    });
+    assert.equal(res.status, 400);
+  });
+
+  test('SEC-7 (HTML Injection): escapeHtml helper escapes <, >, &, " safely', async () => {
+    const helpers = await import('../tgcloud/lib/security.js');
+    assert.equal(typeof helpers.escapeHtml, 'function', 'escapeHtml must be exported from tgcloud/lib/security.js');
+    const dirty = '<a href="https://evil.com">Click & Win</a>';
+    const clean = helpers.escapeHtml(dirty);
+    assert.ok(!clean.includes('<') && !clean.includes('>'), 'HTML tags must be escaped');
+    assert.ok(clean.includes('&lt;') && clean.includes('&gt;') && clean.includes('&amp;') && clean.includes('&quot;'));
+  });
+
+  test('SEC-8 (Admin ID check): isAdminUser in tgcloud/lib/security.js must NOT grant admin to dev id 1001', async () => {
+    const helpers = await import('../tgcloud/lib/security.js');
+    assert.equal(helpers.isAdminUser({ id: 1001, username: 'random_user' }), false, 'Dev ID 1001 must not be admin');
+    assert.equal(helpers.isAdminUser({ id: 1211235294, username: 'Trubik1' }), true, 'Real @Trubik1 must be admin');
+  });
+
+  test('Cleanup: unlink test security pair', async () => {
+    await apiCall('/api/pair/unlink', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id }),
+    });
+  });
+});

@@ -7,12 +7,7 @@ import { isAdminUser } from '../lib/helpers.js';
 export default async function (input, ctx) {
   await ensureSeeded();
 
-  const tgUser = ctx.initData?.user || (input?.devUserId ? {
-    id: Number(input.devUserId),
-    first_name: input.devName || 'Пользователь',
-    username: input.devUsername || null,
-  } : null);
-
+  const tgUser = ctx.initData?.user;
   if (!tgUser || !tgUser.id) {
     throw new EndpointError('Unauthorized: Telegram user data required', { code: 'UNAUTHORIZED' });
   }

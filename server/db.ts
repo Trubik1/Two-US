@@ -19,8 +19,9 @@ if (!fs.existsSync(dbDir)) {
 
 export const db = new DatabaseSync(config.dbPath);
 
-// Enable WAL mode and foreign keys for optimal performance and safety
+// Enable WAL mode, busy timeout, and foreign keys for optimal performance and safety
 db.exec('PRAGMA journal_mode = WAL;');
+db.exec('PRAGMA busy_timeout = 5000;');
 db.exec('PRAGMA foreign_keys = ON;');
 
 export function initDatabase() {

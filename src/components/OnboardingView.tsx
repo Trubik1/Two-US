@@ -66,7 +66,7 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({ user, pair, onPa
     let isSubscribed = true;
     const interval = setInterval(async () => {
       try {
-        const res = await api.checkPairStatus(pair.id);
+        const res = await api.checkPairStatus(pair.id, user.id);
         if (!isSubscribed) return;
         if (res.ok && (res.isPaired || res.status === 'accepted')) {
           clearInterval(interval);
@@ -88,7 +88,7 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({ user, pair, onPa
     setLoading(true);
     tg.haptic.impact('medium');
     try {
-      const res = await api.checkPairStatus(pair.id);
+      const res = await api.checkPairStatus(pair.id, user.id);
       if (res.ok && (res.isPaired || res.status === 'accepted')) {
         tg.haptic.notification('success');
         fireRevealConfetti();
