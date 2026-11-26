@@ -14,7 +14,7 @@ export const STORE_ITEMS_CONFIG = [
     starsAmount: 25,
     approxUsd: '~$0.5',
     icon: 'Flame',
-    badge: 'HOT',
+    badge: '',
     color: 'from-neutral-800 to-neutral-900',
   },
   {
@@ -24,7 +24,7 @@ export const STORE_ITEMS_CONFIG = [
     description: '25 глубоких тем: безопасная близость, триггеры, бережное примирение и снятие масок.',
     starsAmount: 25,
     icon: 'HeartHandshake',
-    badge: 'Глубокое',
+    badge: '',
     color: 'from-neutral-800 to-neutral-900',
   },
   {
@@ -34,7 +34,7 @@ export const STORE_ITEMS_CONFIG = [
     description: '25 тем о будущем: совместный бюджет, дом мечты, дети, карьера и жизненные ориентиры.',
     starsAmount: 15,
     icon: 'Compass',
-    badge: 'Важное',
+    badge: '',
     color: 'from-neutral-800 to-neutral-900',
   },
   {
@@ -44,7 +44,7 @@ export const STORE_ITEMS_CONFIG = [
     description: '20 тем ностальгии: первые бабочки в животе, тайные мысли тех дней и забавные неловкости.',
     starsAmount: 15,
     icon: 'History',
-    badge: 'Ностальгия',
+    badge: '',
     color: 'from-neutral-800 to-neutral-900',
   },
   {
@@ -54,7 +54,7 @@ export const STORE_ITEMS_CONFIG = [
     description: '20 забавных тем: домашние мемы, смешные споры за одеяло, привычки и лёгкий смех.',
     starsAmount: 15,
     icon: 'Smile',
-    badge: 'Юмор',
+    badge: '',
     color: 'from-neutral-800 to-neutral-900',
   },
   {
