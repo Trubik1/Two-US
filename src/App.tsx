@@ -162,7 +162,6 @@ export const App: React.FC = () => {
 
   // Auth & Load User with Fail-Safe Fallback
   const initAuth = useCallback(async (devUserId?: number, devName?: string) => {
-    setIsLoading(true);
     try {
       const initData = window.Telegram?.WebApp?.initData || '';
       const authRes = await api.auth({
@@ -371,7 +370,7 @@ export const App: React.FC = () => {
     await loadTodayQuestion();
   };
 
-  if (isLoading || !user) {
+  if (!user) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-black">
         <div className="w-10 h-10 rounded-full border-2 border-white/20 border-t-white animate-spin mb-4" />

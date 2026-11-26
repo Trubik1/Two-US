@@ -89,7 +89,17 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
       {/* 1. Today's Question Card */}
       <DailyQuestionCard question={question} pairIndex={pairIndex} />
 
-      {/* 2. Partner's Answer (Blind Reveal or Revealed) */}
+      {/* 2. My Answer Input Form (Primary action right below the question) */}
+      <div className="flex flex-col gap-1.5">
+        <AnswerInput
+          myAnswer={myAnswer}
+          isRevealed={isRevealed}
+          onSubmit={handleSubmit}
+          isLoading={isSubmitting}
+        />
+      </div>
+
+      {/* 3. Partner's Answer (Blind Reveal or Revealed) */}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between px-1">
           <span className="text-xs font-medium text-neutral-400">
@@ -103,16 +113,6 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
           isRevealed={isRevealed}
           myAnswer={myAnswer}
           onNudgePartner={() => api.nudgePartner(user.id)}
-        />
-      </div>
-
-      {/* 3. My Answer Input Form */}
-      <div className="flex flex-col gap-1.5">
-        <AnswerInput
-          myAnswer={myAnswer}
-          isRevealed={isRevealed}
-          onSubmit={handleSubmit}
-          isLoading={isSubmitting}
         />
       </div>
 

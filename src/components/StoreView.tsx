@@ -191,9 +191,12 @@ export const StoreView: React.FC<StoreViewProps> = ({
         </div>
       )}
 
-      {/* Grid of Store Items */}
+      {/* Section 1: Thematic Packs */}
       <div className="flex flex-col gap-3">
-        {items.map((item) => {
+        <h3 className="text-xs font-semibold text-neutral-400 uppercase tracking-wider px-1">
+          Тематические наборы
+        </h3>
+        {items.filter((i) => i.itemType === 'pack').map((item) => {
           const isPurchased = item.isPurchased && item.itemType === 'pack';
           const isLoading = loadingItemId === item.id;
 
@@ -267,6 +270,64 @@ export const StoreView: React.FC<StoreViewProps> = ({
           );
         })}
       </div>
+
+      {/* Section 2: Boosters & Secret Questions */}
+      {items.some((i) => i.itemType !== 'pack') && (
+        <div className="flex flex-col gap-3 mt-1">
+          <h3 className="text-xs font-semibold text-neutral-400 uppercase tracking-wider px-1">
+            Дополнительно
+          </h3>
+          {items.filter((i) => i.itemType !== 'pack').map((item) => {
+            const isLoading = loadingItemId === item.id;
+            return (
+              <div
+                key={item.id}
+                className="liquid-glass p-5 relative overflow-hidden flex flex-col justify-between gap-4 hover:border-white/25"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-11 h-11 rounded-2xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center shrink-0 shadow-sm">
+                      {getItemIcon(item.icon)}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold text-base text-white tracking-tight">
+                          {item.title}
+                        </h3>
+                        {item.badge && (
+                          <span className="text-[10px] font-medium uppercase tracking-wider text-neutral-300 bg-white/[0.06] border border-white/[0.12] px-2 py-0.5 rounded-md">
+                            {item.badge}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-neutral-400 mt-1 leading-normal">
+                        {item.description}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between pt-3 border-t border-white/8">
+                  <span className="flex items-center gap-1 font-semibold text-sm text-neutral-200">
+                    <Star className="w-3.5 h-3.5 text-neutral-400" strokeWidth={1.5} />
+                    {item.starsAmount} Stars
+                  </span>
+                  <button
+                    onClick={() => handlePurchase(item)}
+                    disabled={isLoading}
+                    className="apple-btn-glass px-4 h-9 text-xs font-semibold gap-1.5"
+                  >
+                    {isLoading ? (
+                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                    ) : (
+                      <span>{item.id === 'custom_question' ? 'Написать вопрос' : `Открыть за ${item.starsAmount} Stars`}</span>
+                    )}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Pack Questions Modal */}
       {activePackId && (

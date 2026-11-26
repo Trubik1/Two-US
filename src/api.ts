@@ -17,13 +17,32 @@ function callServerless<T = any>(endpoint: string, payload: Record<string, any> 
       reject(new Error('Telegram Serverless SDK not available'));
       return;
     }
-    sl.call(endpoint, payload, (err: any, result: any) => {
-      if (err) {
-        reject(new Error(err.message || err.description || 'Serverless call failed'));
-      } else {
-        resolve(result as T);
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        reject(new Error(`Serverless call timeout (${endpoint})`));
       }
-    });
+    }, 8000);
+
+    try {
+      sl.call(endpoint, payload, (err: any, result: any) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (err) {
+          reject(new Error(err.message || err.description || 'Serverless call failed'));
+        } else {
+          resolve(result as T);
+        }
+      });
+    } catch (e) {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        reject(e);
+      }
+    }
   });
 }
 
