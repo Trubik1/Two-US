@@ -393,8 +393,8 @@ export const App: React.FC = () => {
 
   if (!user) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-[#050814]">
-        <div className="w-10 h-10 rounded-full border-2 border-blue-200/20 border-t-white animate-spin mb-4" />
+      <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-[#08080A]">
+        <div className="w-10 h-10 rounded-full border-2 border-white/20 border-t-white animate-spin mb-4" />
         <p className="text-xs font-semibold tracking-wide text-neutral-400">
           Загрузка Two Us...
         </p>
@@ -405,7 +405,7 @@ export const App: React.FC = () => {
   const isPaired = Boolean(pair?.user2_id);
 
   return (
-    <div className="h-[100dvh] flex flex-col bg-[#050814] text-[#FFFFFF] relative overflow-hidden selection:bg-blue-400/25 selection:text-white">
+    <div className="h-[100dvh] flex flex-col bg-[#08080A] text-[#F5F5F7] relative overflow-hidden selection:bg-white/20 selection:text-white">
       {/* Ambient Radial Glass Lighting */}
       <div className="ambient-glow" />
 

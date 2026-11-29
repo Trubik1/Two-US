@@ -2,15 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Midnight Aurora Dark Liquid Glass Design System */
+/* Apple Smoked Obsidian Liquid Glass (Zero AI Neon / Clean Architectural Luxury) */
 :root {
-  --bg-space: #050814;
-  --glass-surface: rgba(18, 24, 48, 0.44);
-  --glass-border: rgba(180, 205, 255, 0.16);
-  --glass-border-specular: rgba(210, 228, 255, 0.45);
-  --text-primary: #FFFFFF;
-  --text-secondary: #9CA8C7;
-  --text-tertiary: #667394;
+  --bg-space: #08080A;
+  --glass-surface: rgba(24, 24, 28, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.09);
+  --text-primary: #F5F5F7;
+  --text-secondary: #8E8E93;
+  --text-tertiary: #636366;
 }
 
 /* Global Reset */
@@ -42,162 +41,85 @@ button, a, input, textarea {
   font-family: inherit;
 }
 
-/* Cosmic Midnight Aurora Ambient Depth */
-@keyframes auroraDrift {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.9;
-  }
-  50% {
-    transform: translate3d(18px, -14px, 0) scale(1.06);
-    opacity: 1;
-  }
-}
-
+/* Subtle Studio Top Spotlight (No Neon/Aurora Blobs) */
 .ambient-glow {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 0%, rgba(30, 58, 138, 0.22) 0%, #050814 72%);
+  background: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(255, 255, 255, 0.04) 0%, #08080A 70%);
 }
 
-.ambient-glow::before {
-  content: '';
-  position: absolute;
-  top: -12%;
-  left: -8%;
-  width: 520px;
-  height: 460px;
-  background: radial-gradient(ellipse at center, rgba(56, 139, 253, 0.24) 0%, rgba(139, 92, 246, 0.14) 45%, transparent 72%);
-  filter: blur(75px);
-  animation: auroraDrift 14s ease-in-out infinite;
-}
-
-.ambient-glow::after {
-  content: '';
-  position: absolute;
-  bottom: 4%;
-  right: -14%;
-  width: 480px;
-  height: 440px;
-  background: radial-gradient(ellipse at center, rgba(236, 72, 153, 0.18) 0%, rgba(167, 139, 250, 0.12) 45%, transparent 72%);
-  filter: blur(85px);
-  animation: auroraDrift 18s ease-in-out infinite reverse;
-}
-
-/* Liquid Glass Panels (Midnight Sapphire Refraction) */
+/* Smoked Liquid Glass Surfaces */
 .liquid-glass {
   position: relative;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.09) 0%, rgba(30, 41, 78, 0.22) 45%, rgba(9, 13, 28, 0.72) 100%);
-  backdrop-filter: blur(36px) saturate(190%);
-  -webkit-backdrop-filter: blur(36px) saturate(190%);
-  border: 1px solid rgba(186, 210, 255, 0.16);
-  border-radius: 26px;
+  background: linear-gradient(180deg, rgba(32, 32, 36, 0.68) 0%, rgba(18, 18, 22, 0.78) 100%);
+  backdrop-filter: blur(32px) saturate(160%);
+  -webkit-backdrop-filter: blur(32px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 20px;
   box-shadow:
-    0 24px 48px -12px rgba(2, 4, 14, 0.85),
-    inset 0 1.5px 1px 0 rgba(215, 232, 255, 0.34),
-    inset 0 -1px 1px 0 rgba(0, 0, 0, 0.45);
+    0 16px 36px -12px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
   overflow: hidden;
-}
-
-.liquid-glass::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 10%;
-  right: 10%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(196, 222, 255, 0.58), transparent);
-  pointer-events: none;
 }
 
 .liquid-glass-accent {
   position: relative;
-  background: linear-gradient(155deg, rgba(96, 165, 250, 0.14) 0%, rgba(167, 139, 250, 0.07) 40%, rgba(10, 14, 32, 0.78) 100%);
-  backdrop-filter: blur(42px) saturate(210%);
-  -webkit-backdrop-filter: blur(42px) saturate(210%);
-  border: 1px solid rgba(195, 218, 255, 0.24);
-  border-radius: 26px;
+  background: linear-gradient(180deg, rgba(38, 38, 44, 0.75) 0%, rgba(20, 20, 24, 0.84) 100%);
+  backdrop-filter: blur(36px) saturate(170%);
+  -webkit-backdrop-filter: blur(36px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 22px;
   box-shadow:
-    0 28px 55px -12px rgba(2, 4, 16, 0.92),
-    inset 0 1.5px 1px 0 rgba(225, 240, 255, 0.48),
-    inset 0 -1px 1px 0 rgba(0, 0, 0, 0.45);
+    0 20px 44px -12px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.18);
   overflow: hidden;
 }
 
-.liquid-glass-accent::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 8%;
-  right: 8%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(210, 230, 255, 0.75), transparent);
-  pointer-events: none;
-}
-
-/* Dual-Tinted Couple Glass: Self (Cool Sapphire) & Partner (Warm Rose-Pearl) */
-.liquid-glass-self {
-  position: relative;
-  background: linear-gradient(160deg, rgba(59, 130, 246, 0.13) 0%, rgba(30, 58, 138, 0.16) 45%, rgba(9, 15, 34, 0.72) 100%);
-  backdrop-filter: blur(36px) saturate(195%);
-  -webkit-backdrop-filter: blur(36px) saturate(195%);
-  border: 1px solid rgba(147, 197, 253, 0.24);
-  border-radius: 26px;
-  box-shadow:
-    0 22px 44px -12px rgba(2, 6, 20, 0.85),
-    inset 0 1.5px 1px 0 rgba(191, 219, 254, 0.36);
-  overflow: hidden;
-}
-
+.liquid-glass-self,
 .liquid-glass-partner {
   position: relative;
-  background: linear-gradient(160deg, rgba(244, 114, 182, 0.13) 0%, rgba(167, 139, 250, 0.10) 45%, rgba(18, 12, 32, 0.72) 100%);
-  backdrop-filter: blur(36px) saturate(195%);
-  -webkit-backdrop-filter: blur(36px) saturate(195%);
-  border: 1px solid rgba(249, 168, 212, 0.24);
-  border-radius: 26px;
+  background: linear-gradient(180deg, rgba(28, 28, 32, 0.70) 0%, rgba(18, 18, 21, 0.78) 100%);
+  backdrop-filter: blur(32px) saturate(160%);
+  -webkit-backdrop-filter: blur(32px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 20px;
   box-shadow:
-    0 22px 44px -12px rgba(10, 4, 20, 0.85),
-    inset 0 1.5px 1px 0 rgba(251, 207, 232, 0.36);
+    0 14px 32px -12px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.11);
   overflow: hidden;
 }
 
 .liquid-glass-soft {
   position: relative;
-  background: linear-gradient(165deg, rgba(255, 255, 255, 0.07) 0%, rgba(20, 28, 56, 0.25) 55%, rgba(8, 12, 26, 0.65) 100%);
-  backdrop-filter: blur(30px) saturate(185%);
-  -webkit-backdrop-filter: blur(30px) saturate(185%);
-  border: 1px solid rgba(180, 205, 255, 0.14);
-  border-radius: 22px;
-  box-shadow:
-    0 16px 32px -10px rgba(2, 4, 14, 0.75),
-    inset 0 1px 1px 0 rgba(210, 228, 255, 0.25);
+  background: rgba(24, 24, 28, 0.62);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
   overflow: hidden;
 }
 
-/* Liquid Glass Floating Dock with Smooth Sliding Pill */
+/* Liquid Glass Floating Dock */
 .liquid-glass-dock {
   position: relative;
-  background: linear-gradient(180deg, rgba(16, 22, 46, 0.92) 0%, rgba(8, 12, 26, 0.96) 100%);
-  backdrop-filter: blur(42px) saturate(190%);
-  -webkit-backdrop-filter: blur(42px) saturate(190%);
-  border: 1px solid rgba(180, 205, 255, 0.22);
+  background: rgba(18, 18, 22, 0.92);
+  backdrop-filter: blur(36px) saturate(160%);
+  -webkit-backdrop-filter: blur(36px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 9999px;
   box-shadow:
-    0 24px 48px -10px rgba(2, 4, 16, 0.95),
-    inset 0 1.2px 1px 0 rgba(210, 228, 255, 0.32),
-    inset 0 -1.2px 1px 0 rgba(0, 0, 0, 0.65);
+    0 20px 44px -10px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
 }
 
 .liquid-glass-dock-pill {
-  background: linear-gradient(180deg, rgba(147, 197, 253, 0.24) 0%, rgba(167, 139, 250, 0.10) 100%);
-  border: 1px solid rgba(191, 219, 254, 0.28);
-  box-shadow:
-    inset 0 1px 1px 0 rgba(224, 240, 255, 0.45),
-    0 3px 12px rgba(2, 6, 20, 0.45);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.18);
 }
 
 /* Smooth Tab Page Transitions */
@@ -217,60 +139,56 @@ button, a, input, textarea {
   will-change: transform, opacity;
 }
 
-/* High-Contrast Luminous Button */
+/* High-Contrast Tactile Primary Button */
 .apple-btn-primary {
-  background: linear-gradient(180deg, #FFFFFF 0%, #E8EFFF 100%);
-  color: #050814;
+  background: #FFFFFF;
+  color: #08080A;
   font-weight: 600;
-  height: 48px;
-  border-radius: 9999px;
+  height: 46px;
+  border-radius: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 24px rgba(147, 197, 253, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease, background-color 0.15s ease;
 }
 
 .apple-btn-primary:hover:not(:disabled) {
-  background: #F4F7FF;
-  transform: translateY(-0.5px);
+  background: #ECECEE;
 }
 
 .apple-btn-primary:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.985);
 }
 
 .apple-btn-glass {
-  background: linear-gradient(180deg, rgba(186, 210, 255, 0.14) 0%, rgba(186, 210, 255, 0.05) 100%);
+  background: rgba(255, 255, 255, 0.08);
   color: #FFFFFF;
   font-weight: 500;
-  height: 44px;
-  border-radius: 9999px;
-  border: 1px solid rgba(186, 210, 255, 0.22);
+  height: 42px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  box-shadow: inset 0 1px 1px 0 rgba(215, 232, 255, 0.28);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .apple-btn-glass:hover:not(:disabled) {
-  border-color: rgba(195, 218, 255, 0.36);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.20);
 }
 
 .apple-btn-glass:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.985);
 }
 
 /* Glass Pill Badge */
 .glass-pill {
-  background: linear-gradient(180deg, rgba(186, 210, 255, 0.12) 0%, rgba(186, 210, 255, 0.04) 100%);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(186, 210, 255, 0.20);
-  box-shadow: inset 0 1px 1px 0 rgba(215, 232, 255, 0.25);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: 9999px;
 }
 

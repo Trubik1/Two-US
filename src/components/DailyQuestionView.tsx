@@ -107,42 +107,34 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
 
   return (
     <div className="w-full max-w-lg mx-auto px-4 pb-32 pt-2 flex flex-col gap-4 animate-fadeIn">
-      {/* 1. Next Question Chained Lock Card AT THE VERY TOP when both answered */}
+      {/* 1. Next Question Lock Card AT THE VERY TOP when both answered */}
       {isRevealed && (
-        <div className="liquid-glass p-6 relative overflow-hidden flex flex-col items-center text-center gap-3.5 border border-white/15">
-          {/* Stylized crossed metallic chains overlay */}
-          <div
-            className="pointer-events-none absolute inset-0 opacity-20"
-            style={{
-              backgroundImage:
-                'repeating-linear-gradient(28deg, transparent, transparent 14px, rgba(255,255,255,0.22) 14px, rgba(255,255,255,0.22) 17px), repeating-linear-gradient(-28deg, transparent, transparent 14px, rgba(255,255,255,0.22) 14px, rgba(255,255,255,0.22) 17px)',
-            }}
-          />
-
-          <div className="relative z-10 w-12 h-12 rounded-2xl bg-black/70 border border-white/25 flex items-center justify-center shadow-lg">
-            <Lock className="w-5 h-5 text-white" strokeWidth={1.75} />
-          </div>
-
-          <div className="relative z-10 flex flex-col gap-1">
-            <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-semibold">
-              Следующий вопрос под замком
-            </span>
-            <div className="text-3xl font-bold tracking-wider text-white font-mono tabular-nums">
-              {countdown}
+        <div className="liquid-glass p-5 flex items-center justify-between gap-4 border border-white/12">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/12 flex items-center justify-center shrink-0">
+              <Lock className="w-4 h-4 text-neutral-200" strokeWidth={1.75} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] text-neutral-400 font-medium">
+                Следующий вопрос через
+              </div>
+              <div className="text-xl font-bold tracking-wider text-white font-mono tabular-nums mt-0.5">
+                {countdown}
+              </div>
             </div>
           </div>
 
           <button
             onClick={handleMarathonClick}
             disabled={marathonLoading}
-            className="relative z-10 apple-btn-primary w-full h-11 text-xs font-semibold gap-1.5 shadow-xl"
+            className="shrink-0 apple-btn-primary px-4 h-10 text-xs font-semibold gap-1.5"
           >
             {marathonLoading ? (
               <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
             ) : (
               <>
-                <span>Открыть досрочно · 5</span>
-                <TelegramStarIcon className="w-4 h-4" />
+                <span>Открыть · 5</span>
+                <TelegramStarIcon className="w-3.5 h-3.5" />
               </>
             )}
           </button>
