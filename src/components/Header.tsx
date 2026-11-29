@@ -26,8 +26,8 @@ export const Header: React.FC<HeaderProps> = ({
   const durationText = formatRelationshipDuration(pair?.relationship_start_date, daysTogether);
 
   return (
-    <header className="w-full pt-4 pb-2 px-4 max-w-lg mx-auto relative z-10">
-      <div className="liquid-glass p-3.5 sm:p-4 flex items-center justify-between">
+    <header className="w-full pt-3 pb-2 px-4 max-w-lg mx-auto relative z-10">
+      <div className="liquid-glass-soft p-3 sm:p-3.5 flex items-center justify-between">
         {/* Avatars and Couple Info */}
         <div className="flex items-center gap-3">
           <div className="flex items-center -space-x-2">

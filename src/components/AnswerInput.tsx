@@ -30,7 +30,7 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
   // If already answered and not editing
   if (myAnswer && !isEditing) {
     return (
-      <div className="liquid-glass p-6">
+      <div className="liquid-glass-self p-6">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-1.5 text-xs font-medium text-neutral-300">
             <Check className="w-3.5 h-3.5 text-white" strokeWidth={1.75} />
@@ -60,7 +60,7 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
 
   // Input form
   return (
-    <form onSubmit={handleSubmit} className="liquid-glass p-6 flex flex-col gap-3.5">
+    <form onSubmit={handleSubmit} className="liquid-glass-self p-6 flex flex-col gap-3.5">
       <div className="flex items-center justify-between">
         <label className="text-xs font-medium text-neutral-300">
           Ваш ответ

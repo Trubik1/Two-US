@@ -45,7 +45,7 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
     );
 
     return (
-      <div className="liquid-glass p-6 relative overflow-hidden transition-all duration-300 animate-fadeIn">
+      <div className="liquid-glass-partner p-6 relative overflow-hidden transition-all duration-300 animate-fadeIn">
         <div className="flex items-center justify-between mb-3.5">
           <div className="flex items-center gap-2.5">
             <Avatar
@@ -75,7 +75,7 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
   // 2. Partner answered, but current user hasn't -> Blind Reveal Locked
   if (partnerAnswered && !myAnswer) {
     return (
-      <div className="liquid-glass p-7 relative overflow-hidden">
+      <div className="liquid-glass-partner p-7 relative overflow-hidden">
         {/* Blurred dummy text behind the frosted glass */}
         <div className="select-none blur-md opacity-20 text-sm leading-relaxed pointer-events-none text-white">
           <p>
@@ -103,7 +103,7 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
 
   // 3. Partner hasn't answered yet
   return (
-    <div className="liquid-glass p-6 flex flex-col items-center text-center">
+    <div className="liquid-glass-partner p-6 flex flex-col items-center text-center">
       <div className="w-10 h-10 rounded-full bg-white/[0.06] border border-white/[0.12] text-neutral-300 flex items-center justify-center mb-2.5 shadow-sm">
         <Clock className="w-4 h-4 text-neutral-300" strokeWidth={1.5} />
       </div>
