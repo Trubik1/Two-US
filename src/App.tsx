@@ -12,6 +12,7 @@ import { PairInviteModal } from './components/PairInviteModal.js';
 import { CustomQuestionModal } from './components/CustomQuestionModal.js';
 import { SettingsModal } from './components/SettingsModal.js';
 import { AdminPanelModal } from './components/AdminPanelModal.js';
+import { StreakCelebrationModal } from './components/StreakCelebrationModal.js';
 import { Avatar } from './components/Avatar.js';
 import { StyleSwitcher, DesignStyle } from './components/StyleSwitcher.js';
 
@@ -351,14 +352,36 @@ export const App: React.FC = () => {
     }
   }, [user, loadTodayQuestion, loadStoreItems]);
 
-  // Live poll partner answer every 5s until both answers are revealed
+  // Live poll partner answer every 5s until revealed, and every 10s when revealed on today tab (for reactions)
   useEffect(() => {
-    if (!user?.pair_id || !pair?.user2_id || todayData?.isRevealed) return;
+    if (!user?.pair_id || !pair?.user2_id) return;
+    if (todayData?.isRevealed && currentTab !== 'today') return;
+    const intervalMs = todayData?.isRevealed ? 10000 : 5000;
     const timer = setInterval(() => {
       loadTodayQuestion();
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [user?.pair_id, pair?.user2_id, todayData?.isRevealed, loadTodayQuestion]);
+    }, intervalMs);
+
+    const onFocus = () => loadTodayQuestion();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [user?.pair_id, pair?.user2_id, todayData?.isRevealed, currentTab, loadTodayQuestion]);
+
+  // Auto-trigger Duolingo-style streak celebration once per day when revealed
+  const [isStreakModalOpen, setIsStreakModalOpen] = useState(false);
+  useEffect(() => {
+    const streak = todayData?.streak || 0;
+    if (!todayData?.isRevealed || streak < 1) return;
+    const todayMsk = new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10);
+    const seenKey = `${todayMsk}_${streak}`;
+    if (localStorage.getItem('two_us_streak_seen') !== seenKey) {
+      localStorage.setItem('two_us_streak_seen', seenKey);
+      const t = window.setTimeout(() => setIsStreakModalOpen(true), 650);
+      return () => window.clearTimeout(t);
+    }
+  }, [todayData?.isRevealed, todayData?.streak]);
 
   // Switch Dev User
   const handleSwitchUser = (newUserId: number, newName: string) => {
@@ -368,7 +391,7 @@ export const App: React.FC = () => {
   // Submit Answer
   const handleAnswerSubmit = async (answerText: string) => {
     if (!user || !todayData?.question) return;
-    const res = await api.submitAnswer(user.id, todayData.question.id, answerText);
+      const res = await api.submitAnswer(user.id, todayData.question.id, answerText);
     if (res.ok) {
       setTodayData((prev) =>
         prev
@@ -381,6 +404,7 @@ export const App: React.FC = () => {
             }
           : null
       );
+      await loadTodayQuestion();
     }
   };
 
@@ -419,6 +443,7 @@ export const App: React.FC = () => {
         streak={todayData?.streak || 0}
         onOpenPairModal={() => setIsPairModalOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenStreak={() => setIsStreakModalOpen(true)}
       />
 
       {/* Content depending on pair connection and active tab */}
@@ -464,6 +489,7 @@ export const App: React.FC = () => {
                     partnerAnswer={todayData.partnerAnswer}
                     isRevealed={todayData.isRevealed}
                     partnerReaction={todayData.partnerReaction}
+                    myReaction={todayData.myReaction}
                     pairIndex={todayData.pairIndex}
                     onAnswerSubmitted={handleAnswerSubmit}
                     onReact={async (reaction) => {
@@ -664,6 +690,13 @@ export const App: React.FC = () => {
           }}
         />
       )}
+
+      <StreakCelebrationModal
+        isOpen={isStreakModalOpen}
+        onClose={() => setIsStreakModalOpen(false)}
+        streak={todayData?.streak || 0}
+        partnerName={partner?.first_name}
+      />
     </div>
   );
 };

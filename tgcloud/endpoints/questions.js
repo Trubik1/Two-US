@@ -483,6 +483,7 @@ export default async function (input, ctx) {
       isRevealed,
       partnerAnswer: isRevealed ? partnerAns.answer_text : null,
       partnerReaction: isRevealed ? (partnerAns.reaction || null) : null,
+      myReaction: isRevealed ? (myAns?.reaction || null) : null,
     };
   }
 

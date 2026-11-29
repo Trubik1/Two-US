@@ -5,6 +5,8 @@ import { tg } from '../utils/telegram.js';
 interface AnswerInputProps {
   myAnswer: string | null;
   isRevealed?: boolean;
+  myReaction?: string | null;
+  partnerName?: string;
   onSubmit: (text: string) => Promise<void>;
   isLoading?: boolean;
 }
@@ -12,6 +14,8 @@ interface AnswerInputProps {
 export const AnswerInput: React.FC<AnswerInputProps> = ({
   myAnswer,
   isRevealed = false,
+  myReaction = null,
+  partnerName,
   onSubmit,
   isLoading = false,
 }) => {
@@ -54,6 +58,17 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
         <p className="text-base text-neutral-100 font-normal leading-relaxed whitespace-pre-wrap pl-3.5 border-l-2 border-white/40 mt-2">
           {myAnswer}
         </p>
+
+        {myReaction && (
+          <div className="mt-4 pt-3 border-t border-white/8 flex items-center justify-between gap-2">
+            <span className="text-[11px] text-neutral-400">
+              {partnerName ? `${partnerName} отреагировал(а)` : 'Реакция партнёра'}
+            </span>
+            <span className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-white/12 border border-white/25 text-base shadow-sm animate-popIn">
+              {myReaction}
+            </span>
+          </div>
+        )}
       </div>
     );
   }

@@ -335,6 +335,9 @@ describe('Couple Q&A Automated Test Suite', () => {
 
     const check = await apiCall(`/api/questions/today?userId=${user1Id}`, { method: 'GET' });
     assert.equal(check.data.partnerReaction, '❤️');
+
+    const partnerCheck = await apiCall(`/api/questions/today?userId=${user2Id}`, { method: 'GET' });
+    assert.equal(partnerCheck.data.myReaction, '❤️', 'Partner must see myReaction on their own answer');
   });
 
   test('15d. Pack roulette gives 1 free demo spin per pair+pack without repeats', async () => {

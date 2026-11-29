@@ -400,6 +400,8 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 <AnswerInput
                   myAnswer={packData.myAnswer}
                   isRevealed={packData.isRevealed}
+                  myReaction={packData.myReaction}
+                  partnerName={partner?.first_name}
                   onSubmit={handlePackAnswer}
                   isLoading={packSubmitting}
                 />

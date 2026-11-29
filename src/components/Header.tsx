@@ -13,6 +13,7 @@ interface HeaderProps {
   streak?: number;
   onOpenPairModal: () => void;
   onOpenSettings: () => void;
+  onOpenStreak?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -24,6 +25,7 @@ export const Header: React.FC<HeaderProps> = ({
   streak = 0,
   onOpenPairModal,
   onOpenSettings,
+  onOpenStreak,
 }) => {
   const durationText = formatRelationshipDuration(pair?.relationship_start_date, daysTogether);
 
@@ -71,7 +73,13 @@ export const Header: React.FC<HeaderProps> = ({
                   {streak >= 1 && (
                     <>
                       <span className="text-neutral-600">·</span>
-                      <span className="text-amber-300 font-semibold">🔥 {streak} дн.</span>
+                      <button
+                        onClick={onOpenStreak}
+                        className="text-amber-300 font-semibold hover:text-amber-200 active:scale-95 transition-all inline-flex items-center gap-0.5"
+                      >
+                        <span className="inline-block animate-pulse">🔥</span>
+                        <span>{streak} дн.</span>
+                      </button>
                     </>
                   )}
                 </>

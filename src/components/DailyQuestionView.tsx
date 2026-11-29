@@ -18,6 +18,7 @@ interface DailyQuestionViewProps {
   partnerAnswer: string | null;
   isRevealed: boolean;
   partnerReaction?: string | null;
+  myReaction?: string | null;
   pairIndex: number;
   onAnswerSubmitted: (answer: string) => Promise<void>;
   onReact?: (reaction: string) => Promise<void>;
@@ -45,6 +46,7 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
   partnerAnswer,
   isRevealed,
   partnerReaction,
+  myReaction,
   pairIndex,
   onAnswerSubmitted,
   onReact,
@@ -153,6 +155,8 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
         <AnswerInput
           myAnswer={myAnswer}
           isRevealed={isRevealed}
+          myReaction={myReaction}
+          partnerName={partner?.first_name}
           onSubmit={handleSubmit}
           isLoading={isSubmitting}
         />

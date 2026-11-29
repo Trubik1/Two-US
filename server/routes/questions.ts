@@ -503,6 +503,7 @@ questionsRouter.get('/pack/:packId', (req: Request, res: Response) => {
       isRevealed,
       partnerAnswer: isRevealed ? partnerAns.answer_text : null,
       partnerReaction: isRevealed ? (partnerAns.reaction || null) : null,
+      myReaction: isRevealed ? (myAns?.reaction || null) : null,
     });
   } catch (err: any) {
     res.status(500).json({ ok: false, error: err.message });
