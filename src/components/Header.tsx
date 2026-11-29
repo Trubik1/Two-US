@@ -77,7 +77,7 @@ export const Header: React.FC<HeaderProps> = ({
                         onClick={onOpenStreak}
                         className="text-amber-300 font-semibold hover:text-amber-200 active:scale-95 transition-all inline-flex items-center gap-0.5"
                       >
-                        <span className="inline-block animate-pulse">🔥</span>
+                        <span>🔥</span>
                         <span>{streak} дн.</span>
                       </button>
                     </>
