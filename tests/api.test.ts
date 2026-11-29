@@ -19,6 +19,7 @@ before(async () => {
 });
 
 after(async () => {
+  server.closeAllConnections?.();
   await new Promise<void>((resolve) => {
     server.close(() => resolve());
   });

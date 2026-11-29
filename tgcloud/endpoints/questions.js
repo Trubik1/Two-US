@@ -4,6 +4,12 @@ import { users, pairs, questions, questionPacks, answers, customQuestions, purch
 import { ensureSeeded } from '../lib/seed.js';
 import { APP_URL, calculateDaysTogether, escapeHtml, randomId, sendTelegramNotification } from '../lib/helpers.js';
 
+function toMoscowDateStr(isoOrDate) {
+  const d = new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Date(d.getTime() + 3 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
 export default async function (input, ctx) {
   await ensureSeeded();
 
@@ -34,69 +40,104 @@ export default async function (input, ctx) {
       partner = await db.select().from(users).where(eq(users.id, partnerId)).get();
     }
 
-    const customQ = await db.select().from(customQuestions)
-      .where(and(eq(customQuestions.pair_id, pair.id), eq(customQuestions.status, 'active')))
-      .orderBy(asc(customQuestions.id))
-      .get();
+    const freeCount = (await db.$count(questions, eq(questions.pack_id, 'daily_free'))) || 160;
+    const todayDay = toMoscowDateStr(Date.now());
 
-    let currentQuestion = null;
-
-    if (customQ) {
-      currentQuestion = {
-        id: -customQ.id,
-        pack_id: 'custom_secret',
-        pack_title: '💌 Секретный вопрос от партнера',
-        question_text: customQ.question_text,
-        order_num: pair.current_question_index || 1,
-        is_custom: true,
-      };
-    } else {
-      const freeCount = (await db.$count(questions, eq(questions.pack_id, 'daily_free'))) || 160;
-      const effectiveIndex = (((pair.current_question_index || 1) - 1) % freeCount) + 1;
-
-      let qRow = await db.select().from(questions)
-        .where(and(eq(questions.pack_id, 'daily_free'), eq(questions.order_num, effectiveIndex)))
+    const loadCurrentState = async (idxOverride) => {
+      const customQ = await db.select().from(customQuestions)
+        .where(and(eq(customQuestions.pair_id, pair.id), eq(customQuestions.status, 'active')))
+        .orderBy(asc(customQuestions.id))
         .get();
 
-      if (!qRow) {
-        qRow = await db.select().from(questions)
-          .where(eq(questions.pack_id, 'daily_free'))
-          .orderBy(asc(questions.order_num))
+      let currentQ = null;
+      if (customQ) {
+        currentQ = {
+          id: -customQ.id,
+          pack_id: 'custom_secret',
+          pack_title: '💌 Секретный вопрос от партнера',
+          question_text: customQ.question_text,
+          order_num: idxOverride,
+          is_custom: true,
+        };
+      } else {
+        const effectiveIndex = ((idxOverride - 1) % freeCount) + 1;
+        let qRow = await db.select().from(questions)
+          .where(and(eq(questions.pack_id, 'daily_free'), eq(questions.order_num, effectiveIndex)))
+          .get();
+
+        if (!qRow) {
+          qRow = await db.select().from(questions)
+            .where(eq(questions.pack_id, 'daily_free'))
+            .orderBy(asc(questions.order_num))
+            .get();
+        }
+
+        if (qRow) {
+          const packRow = await db.select().from(questionPacks).where(eq(questionPacks.id, qRow.pack_id)).get();
+          currentQ = {
+            id: qRow.id,
+            pack_id: qRow.pack_id,
+            question_text: qRow.question_text,
+            order_num: qRow.order_num,
+            pack_title: packRow?.title || 'Вопрос дня',
+            pack_icon: packRow?.icon || 'Sparkles',
+          };
+        }
+      }
+
+      if (!currentQ) return null;
+
+      const myRow = await db.select().from(answers)
+        .where(and(eq(answers.pair_id, pair.id), eq(answers.question_id, currentQ.id), eq(answers.user_id, user.id)))
+        .get();
+
+      let partnerRow = null;
+      if (partnerId) {
+        partnerRow = await db.select().from(answers)
+          .where(and(eq(answers.pair_id, pair.id), eq(answers.question_id, currentQ.id), eq(answers.user_id, partnerId)))
           .get();
       }
 
-      if (qRow) {
-        const packRow = await db.select().from(questionPacks).where(eq(questionPacks.id, qRow.pack_id)).get();
-        currentQuestion = {
-          id: qRow.id,
-          pack_id: qRow.pack_id,
-          question_text: qRow.question_text,
-          order_num: qRow.order_num,
-          pack_title: packRow?.title || 'Вопрос дня',
-          pack_icon: packRow?.icon || 'Sparkles',
-        };
+      return { customQ, currentQ, myRow, partnerRow };
+    };
+
+    let activeIndex = pair.current_question_index || 1;
+    let state = await loadCurrentState(activeIndex);
+
+    // Auto-advance to the next question if both partners already completed this question on an earlier day
+    for (let step = 0; step < 5 && state && state.myRow && state.partnerRow; step++) {
+      const latestTs = state.myRow.created_at > state.partnerRow.created_at
+        ? state.myRow.created_at
+        : state.partnerRow.created_at;
+      const latestDay = toMoscowDateStr(latestTs);
+      if (latestDay && latestDay < todayDay) {
+        if (state.customQ) {
+          await db.update(customQuestions)
+            .set({ status: 'completed' })
+            .where(eq(customQuestions.id, state.customQ.id))
+            .run();
+        } else {
+          activeIndex += 1;
+          await db.update(pairs)
+            .set({ current_question_index: activeIndex })
+            .where(eq(pairs.id, pair.id))
+            .run();
+        }
+        state = await loadCurrentState(activeIndex);
+      } else {
+        break;
       }
     }
 
-    if (!currentQuestion) {
+    if (!state || !state.currentQ) {
       throw new EndpointError('Вопросы не найдены', { code: 'NO_QUESTIONS' });
     }
 
-    const myAnswerRow = await db.select().from(answers)
-      .where(and(eq(answers.pair_id, pair.id), eq(answers.question_id, currentQuestion.id), eq(answers.user_id, user.id)))
-      .get();
-
-    let partnerAnswerRow = null;
-    if (partnerId) {
-      partnerAnswerRow = await db.select().from(answers)
-        .where(and(eq(answers.pair_id, pair.id), eq(answers.question_id, currentQuestion.id), eq(answers.user_id, partnerId)))
-        .get();
-    }
-
-    const myAnswer = myAnswerRow ? myAnswerRow.answer_text : null;
-    const partnerAnswered = Boolean(partnerAnswerRow);
+    const currentQuestion = state.currentQ;
+    const myAnswer = state.myRow ? state.myRow.answer_text : null;
+    const partnerAnswered = Boolean(state.partnerRow);
     const isRevealed = Boolean(myAnswer && partnerAnswered);
-    const partnerAnswer = isRevealed ? partnerAnswerRow.answer_text : null;
+    const partnerAnswer = isRevealed ? state.partnerRow.answer_text : null;
 
     const allPairAnswers = await db.select({ question_id: answers.question_id })
       .from(answers)
@@ -114,7 +155,7 @@ export default async function (input, ctx) {
       daysTogether: calculateDaysTogether(pair),
       totalAnswered,
       partner,
-      pairIndex: pair.current_question_index || 1,
+      pairIndex: activeIndex,
     };
   }
 

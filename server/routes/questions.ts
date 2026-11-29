@@ -5,6 +5,12 @@ import { sendTelegramNotification } from '../telegram.js';
 
 export const questionsRouter = Router();
 
+function toMoscowDateStr(isoOrDate: string | number): string {
+  const d = new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Date(d.getTime() + 3 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
 // Helper to calculate days together
 function calculateDaysTogether(createdAt: string): number {
   const createdDate = new Date(createdAt);
@@ -36,81 +42,93 @@ questionsRouter.get('/today', (req: Request, res: Response) => {
       partner = db.prepare('SELECT id, first_name, username, photo_url FROM users WHERE id = ?').get(partnerId);
     }
 
-    // Get current question for the pair
-    // Check if there are active custom questions first
-    const customQ = db.prepare(`
-      SELECT * FROM custom_questions
-      WHERE pair_id = ? AND status = 'active'
-      ORDER BY id ASC LIMIT 1
-    `).get(pair.id) as any;
+    const freeCount = (db.prepare("SELECT COUNT(*) as count FROM questions WHERE pack_id = 'daily_free'").get() as any).count || 20;
+    const todayDay = toMoscowDateStr(Date.now());
 
-    let currentQuestion: any = null;
+    const loadCurrentState = (idxOverride: number) => {
+      const customQ = db.prepare(`
+        SELECT * FROM custom_questions
+        WHERE pair_id = ? AND status = 'active'
+        ORDER BY id ASC LIMIT 1
+      `).get(pair.id) as any;
 
-    if (customQ) {
-      currentQuestion = {
-        id: -customQ.id, // negative id for custom questions
-        pack_id: 'custom_secret',
-        pack_title: '💌 Секретный вопрос от партнера',
-        question_text: customQ.question_text,
-        order_num: pair.current_question_index,
-        is_custom: true,
-      };
-    } else {
-      // Find question by order_num in available packs
-      // Count total questions in free pack
-      const freeCount = (db.prepare("SELECT COUNT(*) as count FROM questions WHERE pack_id = 'daily_free'").get() as any).count || 20;
-      const effectiveIndex = ((pair.current_question_index - 1) % freeCount) + 1;
-
-      const q = db.prepare(`
-        SELECT q.id, q.pack_id, q.question_text, q.order_num, p.title as pack_title, p.icon as pack_icon
-        FROM questions q
-        JOIN question_packs p ON q.pack_id = p.id
-        WHERE q.pack_id = 'daily_free' AND q.order_num = ?
-      `).get(effectiveIndex) as any;
-
-      if (q) {
-        currentQuestion = q;
+      let currentQ: any = null;
+      if (customQ) {
+        currentQ = {
+          id: -customQ.id,
+          pack_id: 'custom_secret',
+          pack_title: '💌 Секретный вопрос от партнера',
+          question_text: customQ.question_text,
+          order_num: idxOverride,
+          is_custom: true,
+        };
       } else {
-        // Fallback to first question
-        currentQuestion = db.prepare(`
+        const effectiveIndex = ((idxOverride - 1) % freeCount) + 1;
+        const q = db.prepare(`
+          SELECT q.id, q.pack_id, q.question_text, q.order_num, p.title as pack_title, p.icon as pack_icon
+          FROM questions q
+          JOIN question_packs p ON q.pack_id = p.id
+          WHERE q.pack_id = 'daily_free' AND q.order_num = ?
+        `).get(effectiveIndex) as any;
+
+        currentQ = q || db.prepare(`
           SELECT q.id, q.pack_id, q.question_text, q.order_num, p.title as pack_title, p.icon as pack_icon
           FROM questions q
           JOIN question_packs p ON q.pack_id = p.id
           WHERE q.pack_id = 'daily_free'
           ORDER BY q.order_num ASC LIMIT 1
-        `).get() as any;
+        `).get();
+      }
+
+      if (!currentQ) return null;
+
+      const myRow = db.prepare(`
+        SELECT * FROM answers WHERE pair_id = ? AND question_id = ? AND user_id = ?
+      `).get(pair.id, currentQ.id, user.id) as any;
+
+      let partnerRow: any = null;
+      if (partnerId) {
+        partnerRow = db.prepare(`
+          SELECT * FROM answers WHERE pair_id = ? AND question_id = ? AND user_id = ?
+        `).get(pair.id, currentQ.id, partnerId) as any;
+      }
+
+      return { customQ, currentQ, myRow, partnerRow };
+    };
+
+    let activeIndex = pair.current_question_index || 1;
+    let state = loadCurrentState(activeIndex);
+
+    for (let step = 0; step < 5 && state && state.myRow && state.partnerRow; step++) {
+      const latestTs = state.myRow.created_at > state.partnerRow.created_at
+        ? state.myRow.created_at
+        : state.partnerRow.created_at;
+      const latestDay = toMoscowDateStr(latestTs);
+      if (latestDay && latestDay < todayDay) {
+        if (state.customQ) {
+          db.prepare(`UPDATE custom_questions SET status = 'completed' WHERE id = ?`).run(state.customQ.id);
+        } else {
+          activeIndex += 1;
+          db.prepare('UPDATE pairs SET current_question_index = ? WHERE id = ?').run(activeIndex, pair.id);
+        }
+        state = loadCurrentState(activeIndex);
+      } else {
+        break;
       }
     }
 
-    if (!currentQuestion) {
+    if (!state || !state.currentQ) {
       return res.status(404).json({ ok: false, error: 'Вопросы не найдены' });
     }
 
-    // Fetch user answer
-    const myAnswerRow = db.prepare(`
-      SELECT * FROM answers
-      WHERE pair_id = ? AND question_id = ? AND user_id = ?
-    `).get(pair.id, currentQuestion.id, user.id) as any;
-
-    // Fetch partner answer
-    let partnerAnswerRow: any = null;
-    if (partnerId) {
-      partnerAnswerRow = db.prepare(`
-        SELECT * FROM answers
-        WHERE pair_id = ? AND question_id = ? AND user_id = ?
-      `).get(pair.id, currentQuestion.id, partnerId) as any;
-    }
-
-    const myAnswer = myAnswerRow ? myAnswerRow.answer_text : null;
-    const partnerAnswered = Boolean(partnerAnswerRow);
-
-    // SECURITY CHECK:
-    // Only return the partner's actual answer text if BOTH have answered!
+    const currentQuestion = state.currentQ;
+    const myAnswer = state.myRow ? state.myRow.answer_text : null;
+    const partnerAnswered = Boolean(state.partnerRow);
     const isRevealed = Boolean(myAnswer && partnerAnswered);
-    const partnerAnswer = isRevealed ? partnerAnswerRow.answer_text : null;
+    const partnerAnswer = isRevealed ? state.partnerRow.answer_text : null;
 
     // Stats
-    const daysTogether = calculateDaysTogether(pair.created_at);
+    const daysTogether = calculateDaysTogether(pair.relationship_start_date || pair.created_at);
     const totalAnswered = (db.prepare(`
       SELECT COUNT(DISTINCT question_id) as count FROM answers WHERE pair_id = ?
     `).get(pair.id) as any).count || 0;
@@ -125,8 +143,9 @@ questionsRouter.get('/today', (req: Request, res: Response) => {
       daysTogether,
       totalAnswered,
       partner,
-      pairIndex: pair.current_question_index,
+      pairIndex: activeIndex,
     });
+
   } catch (err: any) {
     console.error('Get today question error:', err);
     res.status(500).json({ ok: false, error: err.message });
