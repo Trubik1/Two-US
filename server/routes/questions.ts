@@ -2,8 +2,18 @@ import { Router, Request, Response } from 'express';
 import crypto from 'node:crypto';
 import { db } from '../db.js';
 import { sendTelegramNotification } from '../telegram.js';
+import { ALLOWED_REACTIONS, computeStreak, escapeHtml } from '../../tgcloud/lib/security.js';
 
 export const questionsRouter = Router();
+
+function buildReelItems(pool: any[], winningQ: any, length = 24, winIndex = 19) {
+  const items = [];
+  for (let i = 0; i < length; i++) {
+    const q = i === winIndex ? winningQ : pool[Math.floor(Math.random() * pool.length)];
+    items.push({ id: q.id, question_text: q.question_text, order_num: q.order_num });
+  }
+  return items;
+}
 
 function toMoscowDateStr(isoOrDate: string | number): string {
   const d = new Date(isoOrDate);
@@ -129,9 +139,9 @@ questionsRouter.get('/today', (req: Request, res: Response) => {
 
     // Stats
     const daysTogether = calculateDaysTogether(pair.relationship_start_date || pair.created_at);
-    const totalAnswered = (db.prepare(`
-      SELECT COUNT(DISTINCT question_id) as count FROM answers WHERE pair_id = ?
-    `).get(pair.id) as any).count || 0;
+    const allPairAnswers = db.prepare('SELECT * FROM answers WHERE pair_id = ?').all(pair.id) as any[];
+    const totalAnswered = new Set(allPairAnswers.map((a) => a.question_id)).size;
+    const streak = computeStreak(allPairAnswers, user.id, partnerId);
 
     res.json({
       ok: true,
@@ -140,6 +150,9 @@ questionsRouter.get('/today', (req: Request, res: Response) => {
       partnerAnswered,
       partnerAnswer,
       isRevealed,
+      partnerReaction: isRevealed ? (state.partnerRow?.reaction || null) : null,
+      myReaction: isRevealed ? (state.myRow?.reaction || null) : null,
+      streak,
       daysTogether,
       totalAnswered,
       partner,
@@ -296,7 +309,140 @@ questionsRouter.post('/marathon', (req: Request, res: Response) => {
   }
 });
 
-// Get question from a purchased thematic pack
+// React to partner's answer
+questionsRouter.post('/react', async (req: Request, res: Response) => {
+  try {
+    const userId = Number(req.body?.userId);
+    const questionId = Number(req.body?.questionId);
+    const reaction = String(req.body?.reaction || '');
+    if (!userId || !questionId || !ALLOWED_REACTIONS.includes(reaction)) {
+      return res.status(400).json({ ok: false, error: 'Недопустимая реакция' });
+    }
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+    if (!user || !user.pair_id) {
+      return res.status(400).json({ ok: false, error: 'Пользователь не в паре' });
+    }
+    const pair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(user.pair_id) as any;
+    const partnerId = pair ? (pair.user1_id === user.id ? pair.user2_id : pair.user1_id) : null;
+    if (!partnerId) {
+      return res.status(400).json({ ok: false, error: 'Партнер еще не подключен' });
+    }
+
+    const myAns = db.prepare('SELECT * FROM answers WHERE pair_id = ? AND question_id = ? AND user_id = ?')
+      .get(pair.id, questionId, user.id) as any;
+    const partnerAns = db.prepare('SELECT * FROM answers WHERE pair_id = ? AND question_id = ? AND user_id = ?')
+      .get(pair.id, questionId, partnerId) as any;
+
+    if (!myAns || !partnerAns) {
+      return res.status(400).json({ ok: false, error: 'Реакция доступна только после раскрытия обоих ответов' });
+    }
+
+    db.prepare('UPDATE answers SET reaction = ? WHERE id = ?').run(reaction, partnerAns.id);
+
+    await sendTelegramNotification(
+      partnerId,
+      `✨ <b>${escapeHtml(user.first_name)} отреагировал(а) на твой ответ: ${reaction}</b>\n\nЗагляни в Two Us!`
+    );
+
+    res.json({ ok: true, reaction });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// CS-style roulette spin for thematic packs (1 free demo spin per pair+pack, or unanswered spin for purchased)
+questionsRouter.post('/pack-spin', (req: Request, res: Response) => {
+  try {
+    const userId = Number(req.body?.userId);
+    const packId = String(req.body?.packId || '');
+    if (!userId || !packId) {
+      return res.status(400).json({ ok: false, error: 'userId and packId required' });
+    }
+
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+    if (!user || !user.pair_id) {
+      return res.status(400).json({ ok: false, error: 'Пользователь не в паре' });
+    }
+
+    const packRow = db.prepare('SELECT * FROM question_packs WHERE id = ?').get(packId) as any;
+    const packQuestions = db.prepare('SELECT * FROM questions WHERE pack_id = ? ORDER BY order_num ASC').all(packId) as any[];
+    if (!packQuestions.length) {
+      return res.status(404).json({ ok: false, error: 'Вопросы не найдены' });
+    }
+
+    const formatQ = (q: any) => ({
+      id: q.id,
+      pack_id: q.pack_id,
+      pack_title: packRow?.title || 'Тематический пак',
+      pack_icon: packRow?.icon || 'Sparkles',
+      question_text: q.question_text,
+      order_num: q.order_num,
+    });
+
+    const purchase = db.prepare('SELECT id FROM purchases WHERE pair_id = ? AND item_id = ?').get(user.pair_id, packId) as any;
+
+    if (!purchase) {
+      const spinId = `${user.pair_id}_${packId}`;
+      const existingSpin = db.prepare('SELECT * FROM pack_spins WHERE id = ?').get(spinId) as any;
+      if (existingSpin) {
+        const demoQ = packQuestions.find((q) => q.id === existingSpin.demo_question_id) || packQuestions[0];
+        return res.json({
+          ok: true,
+          isDemo: true,
+          alreadySpun: true,
+          allCompleted: false,
+          question: formatQ(demoQ),
+          reelItems: [],
+        });
+      }
+
+      const chosenQ = packQuestions[Math.floor(Math.random() * packQuestions.length)];
+      db.prepare(`
+        INSERT INTO pack_spins (id, pair_id, pack_id, demo_question_id, spun_by_user_id)
+        VALUES (?, ?, ?, ?, ?)
+      `).run(spinId, user.pair_id, packId, chosenQ.id, user.id);
+
+      return res.json({
+        ok: true,
+        isDemo: true,
+        alreadySpun: false,
+        allCompleted: false,
+        question: formatQ(chosenQ),
+        reelItems: buildReelItems(packQuestions, chosenQ),
+      });
+    }
+
+    const pairAnswers = db.prepare('SELECT * FROM answers WHERE pair_id = ?').all(user.pair_id) as any[];
+    const unanswered = packQuestions.filter((q) =>
+      !pairAnswers.some((a) => a.question_id === q.id && a.user_id === user.id)
+    );
+
+    if (!unanswered.length) {
+      return res.json({
+        ok: true,
+        isDemo: false,
+        alreadySpun: false,
+        allCompleted: true,
+        question: null,
+        reelItems: [],
+      });
+    }
+
+    const chosenQ = unanswered[Math.floor(Math.random() * unanswered.length)];
+    return res.json({
+      ok: true,
+      isDemo: false,
+      alreadySpun: false,
+      allCompleted: false,
+      question: formatQ(chosenQ),
+      reelItems: buildReelItems(packQuestions, chosenQ),
+    });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Get question from a purchased thematic pack (or spun demo question)
 questionsRouter.get('/pack/:packId', (req: Request, res: Response) => {
   try {
     const userId = Number(req.query.userId);
@@ -309,7 +455,9 @@ questionsRouter.get('/pack/:packId', (req: Request, res: Response) => {
     }
 
     const purchase = db.prepare('SELECT id FROM purchases WHERE pair_id = ? AND item_id = ?').get(user.pair_id, packId) as any;
-    if (!purchase) {
+    const spinId = `${user.pair_id}_${packId}`;
+    const existingSpin = !purchase ? db.prepare('SELECT * FROM pack_spins WHERE id = ?').get(spinId) as any : null;
+    if (!purchase && !existingSpin) {
       return res.status(403).json({ ok: false, error: 'Этот пак ещё не открыт' });
     }
 
@@ -324,7 +472,9 @@ questionsRouter.get('/pack/:packId', (req: Request, res: Response) => {
     const pairAnswers = db.prepare('SELECT * FROM answers WHERE pair_id = ?').all(user.pair_id) as any[];
 
     let targetQ = packQuestions[0];
-    if (orderNum >= 1 && orderNum <= packQuestions.length) {
+    if (!purchase && existingSpin) {
+      targetQ = packQuestions.find((q) => q.id === existingSpin.demo_question_id) || packQuestions[0];
+    } else if (orderNum >= 1 && orderNum <= packQuestions.length) {
       targetQ = packQuestions[orderNum - 1];
     } else {
       targetQ = packQuestions.find((q) => !pairAnswers.some((a) => a.question_id === q.id && a.user_id === user.id)) || packQuestions[0];
@@ -347,10 +497,12 @@ questionsRouter.get('/pack/:packId', (req: Request, res: Response) => {
         order_num: targetQ.order_num,
       },
       totalInPack: packQuestions.length,
+      isPurchased: Boolean(purchase),
       myAnswer,
       partnerAnswered,
       isRevealed,
       partnerAnswer: isRevealed ? partnerAns.answer_text : null,
+      partnerReaction: isRevealed ? (partnerAns.reaction || null) : null,
     });
   } catch (err: any) {
     res.status(500).json({ ok: false, error: err.message });

@@ -416,6 +416,7 @@ export const App: React.FC = () => {
         pair={pair}
         daysTogether={todayData?.daysTogether || 1}
         totalAnswered={todayData?.totalAnswered || 0}
+        streak={todayData?.streak || 0}
         onOpenPairModal={() => setIsPairModalOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
       />
@@ -462,8 +463,15 @@ export const App: React.FC = () => {
                     partnerAnswered={todayData.partnerAnswered}
                     partnerAnswer={todayData.partnerAnswer}
                     isRevealed={todayData.isRevealed}
+                    partnerReaction={todayData.partnerReaction}
                     pairIndex={todayData.pairIndex}
                     onAnswerSubmitted={handleAnswerSubmit}
+                    onReact={async (reaction) => {
+                      const res = await api.reactToAnswer(user.id, todayData.question.id, reaction);
+                      if (res.ok) {
+                        setTodayData((prev) => prev ? { ...prev, partnerReaction: reaction } : prev);
+                      }
+                    }}
                     onTriggerMarathon={handleMarathonTrigger}
                     onOpenStore={() => setCurrentTab('store')}
                   />
@@ -631,6 +639,12 @@ export const App: React.FC = () => {
         partner={partner}
         isDark={isDark}
         onToggleTheme={toggleTheme}
+        onToggleNotifications={async (enabled) => {
+          const res = await api.toggleNotifications(user.id, enabled);
+          if (res.ok) {
+            setUser((prev) => prev ? { ...prev, notifications_enabled: enabled } : prev);
+          }
+        }}
         onResetPair={() => initAuth(user.id, user.first_name)}
         onOpenAdmin={() => setIsAdminPanelOpen(true)}
       />

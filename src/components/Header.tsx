@@ -10,6 +10,7 @@ interface HeaderProps {
   pair: Pair | null;
   daysTogether: number;
   totalAnswered: number;
+  streak?: number;
   onOpenPairModal: () => void;
   onOpenSettings: () => void;
 }
@@ -20,6 +21,7 @@ export const Header: React.FC<HeaderProps> = ({
   pair,
   daysTogether,
   totalAnswered,
+  streak = 0,
   onOpenPairModal,
   onOpenSettings,
 }) => {
@@ -66,6 +68,12 @@ export const Header: React.FC<HeaderProps> = ({
                   <span>{durationText}</span>
                   <span className="text-neutral-600">·</span>
                   <span>{totalAnswered} в архиве</span>
+                  {streak >= 1 && (
+                    <>
+                      <span className="text-neutral-600">·</span>
+                      <span className="text-amber-300 font-semibold">🔥 {streak} дн.</span>
+                    </>
+                  )}
                 </>
               ) : (
                 <span className="text-neutral-400">Ссылка для пары готова</span>

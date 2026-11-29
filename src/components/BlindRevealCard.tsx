@@ -10,8 +10,12 @@ interface BlindRevealCardProps {
   partnerAnswer: string | null;
   isRevealed: boolean;
   myAnswer: string | null;
+  partnerReaction?: string | null;
+  onReact?: (reaction: string) => Promise<void> | void;
   onNudgePartner?: () => void;
 }
+
+const REACTIONS = ['❤️', '😂', '🥺', '🔥'];
 
 export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
   partner,
@@ -19,9 +23,24 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
   partnerAnswer,
   isRevealed,
   myAnswer,
+  partnerReaction,
+  onReact,
   onNudgePartner,
 }) => {
   const [nudged, setNudged] = useState(false);
+  const [localReaction, setLocalReaction] = useState<string | null>(partnerReaction || null);
+
+  React.useEffect(() => {
+    setLocalReaction(partnerReaction || null);
+  }, [partnerReaction, partnerAnswer]);
+
+  const handleReactClick = async (emoji: string) => {
+    tg.haptic.impact('light');
+    setLocalReaction(emoji);
+    if (onReact) {
+      await onReact(emoji);
+    }
+  };
 
   const handleNudge = () => {
     tg.haptic.impact('medium');
@@ -68,6 +87,30 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
         <p className="text-base text-neutral-100 leading-relaxed font-normal my-2 whitespace-pre-wrap pl-3.5 border-l-2 border-white/40">
           {partnerAnswer}
         </p>
+
+        {onReact && (
+          <div className="mt-4 pt-3 border-t border-white/8 flex items-center justify-between gap-2">
+            <span className="text-[11px] text-neutral-400">Реакция на ответ</span>
+            <div className="flex items-center gap-1.5">
+              {REACTIONS.map((emoji) => {
+                const isActive = localReaction === emoji;
+                return (
+                  <button
+                    key={emoji}
+                    onClick={() => handleReactClick(emoji)}
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-sm transition-all active:scale-90 ${
+                      isActive
+                        ? 'bg-white/20 border border-white/40 scale-105 shadow-sm'
+                        : 'bg-white/[0.05] border border-white/10 hover:bg-white/12'
+                    }`}
+                  >
+                    {emoji}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
     );
   }

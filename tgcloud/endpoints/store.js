@@ -1,6 +1,6 @@
 import { api, EndpointError } from 'sdk';
 import { db, eq } from 'sdk/db';
-import { users, pairs, purchases } from '../schema.js';
+import { users, pairs, purchases, packSpins } from '../schema.js';
 import { STORE_ITEMS_CONFIG } from '../lib/storeConfig.js';
 import { randomId } from '../lib/helpers.js';
 
@@ -10,6 +10,7 @@ export default async function (input, ctx) {
 
   if (action === 'items') {
     const purchasedIds = new Set();
+    const spunPackIds = new Set();
 
     if (callerId) {
       const user = await db.select().from(users).where(eq(users.id, Number(callerId))).get();
@@ -20,12 +21,17 @@ export default async function (input, ctx) {
             purchasedIds.add(r.item_id);
           }
         }
+        const spins = await db.select().from(packSpins).where(eq(packSpins.pair_id, user.pair_id)).all();
+        for (const s of spins) {
+          if (s.pack_id) spunPackIds.add(s.pack_id);
+        }
       }
     }
 
     const items = STORE_ITEMS_CONFIG.map((item) => ({
       ...item,
       isPurchased: item.itemType === 'pack' ? purchasedIds.has(item.id) : false,
+      hasSpunDemo: item.itemType === 'pack' ? spunPackIds.has(item.id) : false,
     }));
 
     return { ok: true, items };

@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { db } from '../db.js';
 import { sendTelegramNotification } from '../telegram.js';
+import { toMoscowDateStr } from '../../tgcloud/lib/security.js';
 
 export const adminRouter = Router();
 
@@ -33,12 +34,53 @@ adminRouter.get('/stats', (req: Request, res: Response) => {
     const totalUsers = (db.prepare('SELECT count(*) as count FROM users').get() as any).count;
     const totalPairs = (db.prepare('SELECT count(*) as count FROM pairs').get() as any).count;
     const totalAnswers = (db.prepare('SELECT count(*) as count FROM answers').get() as any).count;
-    const pairs = db.prepare('SELECT * FROM pairs ORDER BY created_at DESC LIMIT 10').all();
+    const pairs = db.prepare('SELECT * FROM pairs ORDER BY created_at DESC LIMIT 10').all() as any[];
     const users = db.prepare('SELECT * FROM users ORDER BY created_at DESC LIMIT 10').all();
+
+    const allPairs = db.prepare('SELECT * FROM pairs').all() as any[];
+    const allAnswers = db.prepare('SELECT * FROM answers').all() as any[];
+    const allPurchases = db.prepare('SELECT * FROM purchases').all() as any[];
+    const todayStr = toMoscowDateStr(Date.now());
+
+    const todayUsersByPair = new Map<string, Set<number>>();
+    for (const a of allAnswers) {
+      if (toMoscowDateStr(a.created_at) === todayStr) {
+        if (!todayUsersByPair.has(a.pair_id)) todayUsersByPair.set(a.pair_id, new Set());
+        todayUsersByPair.get(a.pair_id)!.add(a.user_id);
+      }
+    }
+
+    const activeTodayPairs = todayUsersByPair.size;
+    let pendingPairsCount = 0;
+    for (const p of allPairs) {
+      if (p.user2_id && (todayUsersByPair.get(p.id)?.size || 0) === 1) {
+        pendingPairsCount += 1;
+      }
+    }
+
+    let totalStarsEarned = 0;
+    const packCounts = new Map<string, number>();
+    for (const pur of allPurchases) {
+      const stars = Number(pur.stars_amount || 0);
+      if (stars > 0) totalStarsEarned += stars;
+      if (pur.item_type === 'pack' && pur.item_id) {
+        packCounts.set(pur.item_id, (packCounts.get(pur.item_id) || 0) + 1);
+      }
+    }
+    const topPacks = Array.from(packCounts.entries())
+      .map(([packId, count]) => ({ packId, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
 
     res.json({
       ok: true,
       stats: { totalUsers, totalPairs, totalAnswers },
+      analytics: {
+        activeTodayPairs,
+        pendingPairsCount,
+        totalStarsEarned,
+        topPacks,
+      },
       pairs,
       users,
     });
@@ -163,6 +205,45 @@ adminRouter.post('/test-effect', async (req: Request, res: Response) => {
       '💖 <b>Тест анимации сердца!</b>\n\nВот так выглядят уведомления в чате бота ✨'
     );
     res.json({ ok: true, message: 'Тестовое сообщение отправлено в чат!' });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// 8. Send daily reminders to non-answered users with notifications enabled
+adminRouter.post('/send-daily-reminders', async (_req: Request, res: Response) => {
+  try {
+    const allUsers = db.prepare('SELECT * FROM users').all() as any[];
+    const userMap = new Map(allUsers.map((u) => [u.id, u]));
+    const allPairs = db.prepare('SELECT * FROM pairs').all() as any[];
+    const allAnswers = db.prepare('SELECT * FROM answers').all() as any[];
+    const todayStr = toMoscowDateStr(Date.now());
+
+    const answeredToday = new Set<string>();
+    for (const a of allAnswers) {
+      if (toMoscowDateStr(a.created_at) === todayStr) {
+        answeredToday.add(`${a.pair_id}:${a.user_id}`);
+      }
+    }
+
+    let sentCount = 0;
+    for (const p of allPairs) {
+      if (!p.user2_id) continue;
+      for (const uid of [p.user1_id, p.user2_id]) {
+        const u = userMap.get(uid);
+        if (!u || uid === 1001) continue;
+        if (u.notifications_enabled === 0 || u.notifications_enabled === false) continue;
+        if (answeredToday.has(`${p.id}:${uid}`)) continue;
+
+        await sendTelegramNotification(
+          uid,
+          '✨ <b>Вопрос дня ждёт вас!</b>\n\nЗайди в Two Us и ответь на сегодняшний вопрос для вашей пары 🌙'
+        );
+        sentCount += 1;
+      }
+    }
+
+    res.json({ ok: true, sentCount, message: `Отправлено напоминаний: ${sentCount}` });
   } catch (err: any) {
     res.status(500).json({ ok: false, error: err.message });
   }

@@ -451,7 +451,7 @@ export const api = {
   },
 
   // Admin Methods (Only for @Trubik1)
-  async adminGetStats(userId: number): Promise<{ ok: boolean; stats?: any; pairs?: any[]; users?: any[]; error?: string }> {
+  async adminGetStats(userId: number): Promise<{ ok: boolean; stats?: any; analytics?: any; pairs?: any[]; users?: any[]; error?: string }> {
     try {
       if (isServerlessEnvironment()) {
         return await callServerless('admin', { action: 'stats', userId });
@@ -550,5 +550,74 @@ export const api = {
       if (res.ok) return res.json();
     } catch {}
     return { ok: false, error: 'Ошибка отправки тестового эффекта' };
+  },
+
+  async toggleNotifications(userId: number, enabled: boolean): Promise<{ ok: boolean; notifications_enabled?: boolean; error?: string }> {
+    try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('auth', { action: 'toggle_notifications', userId, enabled });
+      }
+      const res = await fetch(`${API_BASE}/auth/notifications`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, enabled }),
+      });
+      if (res.ok) return res.json();
+    } catch {}
+    return { ok: false, error: 'Не удалось обновить настройки уведомлений' };
+  },
+
+  async reactToAnswer(userId: number, questionId: number, reaction: string): Promise<{ ok: boolean; reaction?: string; error?: string }> {
+    try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('questions', { action: 'react', userId, questionId, reaction });
+      }
+      const res = await fetch(`${API_BASE}/questions/react`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, questionId, reaction }),
+      });
+      if (res.ok) return res.json();
+    } catch {}
+    return { ok: false, error: 'Не удалось отправить реакцию' };
+  },
+
+  async spinPack(userId: number, packId: string): Promise<{
+    ok: boolean;
+    isDemo?: boolean;
+    alreadySpun?: boolean;
+    allCompleted?: boolean;
+    question?: any;
+    reelItems?: Array<{ id: number; question_text: string; order_num: number }>;
+    error?: string;
+  }> {
+    try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('questions', { action: 'pack_spin', userId, packId });
+      }
+      const res = await fetch(`${API_BASE}/questions/pack-spin`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, packId }),
+      });
+      return res.json();
+    } catch {
+      return { ok: false, error: 'Не удалось запустить рулетку пака' };
+    }
+  },
+
+  async adminSendDailyReminders(userId: number): Promise<{ ok: boolean; sentCount?: number; message?: string; error?: string }> {
+    try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('admin', { action: 'send_daily_reminders', userId });
+      }
+      const res = await fetch(`${API_BASE}/admin/send-daily-reminders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId }),
+      });
+      if (res.ok) return res.json();
+    } catch {}
+    return { ok: false, error: 'Ошибка рассылки напоминаний' };
   },
 };

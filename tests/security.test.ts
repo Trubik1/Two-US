@@ -139,6 +139,29 @@ describe('Security Audit & Regression Test Suite', () => {
     assert.equal(helpers.isAdminUser({ id: 1211235294, username: 'Trubik1' }), true, 'Real @Trubik1 must be admin');
   });
 
+  test('SEC-9 (Reaction validation): rejects arbitrary or XSS reaction values with 400', async () => {
+    const res = await apiCall('/api/questions/react', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id, questionId: 1, reaction: '<script>alert(1)</script>' }),
+    });
+    assert.equal(res.status, 400, 'Must reject non-whitelisted reaction');
+  });
+
+  test('SEC-10 (computeStreak): counts consecutive Moscow-timezone days accurately', async () => {
+    const { computeStreak } = await import('../tgcloud/lib/security.js');
+    const nowMs = Date.parse('2026-11-29T12:00:00.000Z');
+    const answers = [
+      { question_id: 1, user_id: 1, created_at: '2026-11-27T10:00:00.000Z' },
+      { question_id: 1, user_id: 2, created_at: '2026-11-27T11:00:00.000Z' },
+      { question_id: 2, user_id: 1, created_at: '2026-11-28T10:00:00.000Z' },
+      { question_id: 2, user_id: 2, created_at: '2026-11-28T11:00:00.000Z' },
+      { question_id: 3, user_id: 1, created_at: '2026-11-29T10:00:00.000Z' },
+      { question_id: 3, user_id: 2, created_at: '2026-11-29T11:00:00.000Z' },
+    ];
+    assert.equal(computeStreak(answers, 1, 2, nowMs), 3);
+    assert.equal(computeStreak(answers.slice(0, 2), 1, 2, nowMs), 0, 'Broken streak returns 0');
+  });
+
   test('Cleanup: unlink test security pair', async () => {
     await apiCall('/api/pair/unlink', {
       method: 'POST',

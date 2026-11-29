@@ -118,7 +118,36 @@ export default async function (message, ctx) {
     return;
   }
 
-  // 4. Handle /pair or /help commands
+  // 4. Handle /paysupport and /support commands
+  if (text.startsWith('/paysupport') || text.startsWith('/support')) {
+    const body = text.replace(/^\/(pay)?support\s*/i, '').trim();
+    if (!body) {
+      await api.sendMessage({
+        chat_id: chatId,
+        text: `💬 <b>Поддержка Two Us</b>\n\nНапишите ваше сообщение прямо сюда в формате:\n<code>/paysupport ваш вопрос</code>\n\nМы ответим вам в ближайшее время. Также все покупки Telegram Stars обрабатываются официально через платёжную систему Telegram.`,
+        parse_mode: 'HTML',
+      });
+      return;
+    }
+
+    const fromName = escapeHtml(message.from?.first_name || 'Пользователь');
+    const fromUser = message.from?.username ? `@${escapeHtml(message.from.username)}` : `ID ${message.from?.id}`;
+    try {
+      await api.sendMessage({
+        chat_id: 1211235294,
+        text: `📩 <b>Обращение в поддержку</b>\nОт: ${fromName} (${fromUser})\n\n${escapeHtml(body)}`,
+        parse_mode: 'HTML',
+      });
+    } catch {}
+
+    await api.sendMessage({
+      chat_id: chatId,
+      text: '✅ Ваше обращение передано в поддержку! Спасибо за сообщение.',
+    });
+    return;
+  }
+
+  // 5. Handle /help command
   if (text.startsWith('/help')) {
     await api.sendMessage({
       chat_id: chatId,

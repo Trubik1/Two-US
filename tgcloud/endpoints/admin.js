@@ -1,7 +1,7 @@
 import { EndpointError } from 'sdk';
 import { db, eq, and, desc } from 'sdk/db';
 import { users, pairs, answers, purchases } from '../schema.js';
-import { isAdminUser, randomId, sendTelegramNotification, EFFECTS } from '../lib/helpers.js';
+import { APP_URL, isAdminUser, randomId, sendTelegramNotification, EFFECTS, toMoscowDateStr } from '../lib/helpers.js';
 
 export default async function (input, ctx) {
   const tgUser = ctx.initData?.user;
@@ -30,14 +30,52 @@ export default async function (input, ctx) {
       };
     });
 
-    const totalAnswers = await db.$count(answers);
+    const allAnswers = await db.select().from(answers).all();
+    const allPurchases = await db.select().from(purchases).all();
+    const todayStr = toMoscowDateStr(Date.now());
+
+    const todayUsersByPair = new Map();
+    for (const a of allAnswers) {
+      if (toMoscowDateStr(a.created_at) === todayStr) {
+        if (!todayUsersByPair.has(a.pair_id)) todayUsersByPair.set(a.pair_id, new Set());
+        todayUsersByPair.get(a.pair_id).add(a.user_id);
+      }
+    }
+
+    const activeTodayPairs = todayUsersByPair.size;
+    let pendingPairsCount = 0;
+    for (const p of allPairs) {
+      if (p.user2_id && (todayUsersByPair.get(p.id)?.size || 0) === 1) {
+        pendingPairsCount += 1;
+      }
+    }
+
+    let totalStarsEarned = 0;
+    const packCounts = new Map();
+    for (const pur of allPurchases) {
+      const stars = Number(pur.stars_amount || 0);
+      if (stars > 0) totalStarsEarned += stars;
+      if (pur.item_type === 'pack' && pur.item_id) {
+        packCounts.set(pur.item_id, (packCounts.get(pur.item_id) || 0) + 1);
+      }
+    }
+    const topPacks = Array.from(packCounts.entries())
+      .map(([packId, count]) => ({ packId, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
 
     return {
       ok: true,
       stats: {
         totalUsers: realUsers.length,
         totalPairs: allPairs.length,
-        totalAnswers,
+        totalAnswers: allAnswers.length,
+      },
+      analytics: {
+        activeTodayPairs,
+        pendingPairsCount,
+        totalStarsEarned,
+        topPacks,
       },
       pairs: enrichedPairs,
       users: realUsers,
@@ -153,6 +191,45 @@ export default async function (input, ctx) {
       EFFECTS.HEART
     );
     return { ok: true, message: 'Тестовое сообщение с эффектом ❤️ отправлено вам в чат!' };
+  }
+
+  if (action === 'send_daily_reminders') {
+    const allUsers = await db.select().from(users).all();
+    const userMap = new Map(allUsers.map((u) => [u.id, u]));
+    const allPairs = await db.select().from(pairs).all();
+    const allAnswers = await db.select().from(answers).all();
+    const todayStr = toMoscowDateStr(Date.now());
+
+    const answeredToday = new Set();
+    for (const a of allAnswers) {
+      if (toMoscowDateStr(a.created_at) === todayStr) {
+        answeredToday.add(`${a.pair_id}:${a.user_id}`);
+      }
+    }
+
+    let sentCount = 0;
+    for (const p of allPairs) {
+      if (!p.user2_id) continue;
+      for (const uid of [p.user1_id, p.user2_id]) {
+        const u = userMap.get(uid);
+        if (!u || uid === 1001) continue;
+        if (u.notifications_enabled === false || u.notifications_enabled === 0) continue;
+        if (answeredToday.has(`${p.id}:${uid}`)) continue;
+
+        await sendTelegramNotification(
+          uid,
+          '✨ <b>Вопрос дня ждёт вас!</b>\n\nЗайди в Two Us и ответь на сегодняшний вопрос для вашей пары 🌙',
+          { inline_keyboard: [[{ text: '✨ Ответить сейчас', web_app: { url: APP_URL } }]] }
+        );
+        sentCount += 1;
+      }
+    }
+
+    return {
+      ok: true,
+      sentCount,
+      message: `Отправлено напоминаний: ${sentCount}`,
+    };
   }
 
   throw new EndpointError('Unknown admin action', { code: 'UNKNOWN_ACTION' });

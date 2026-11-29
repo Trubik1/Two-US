@@ -7,6 +7,7 @@ export const users = table('users', {
   username: text('username'),
   photo_url: text('photo_url'),
   pair_id: text('pair_id'),
+  notifications_enabled: boolean('notifications_enabled').default(true),
   created_at: text('created_at').notNull(),
 });
 
@@ -50,10 +51,21 @@ export const answers = table('answers', {
   question_id: integer('question_id').notNull(),
   user_id: integer('user_id').notNull(),
   answer_text: text('answer_text').notNull(),
+  reaction: text('reaction'),
   created_at: text('created_at').notNull(),
 }, (t) => ({
   pairQIdx: index('idx_answers_pair_q').on(t.pair_id, t.question_id),
   pairUserIdx: index('idx_answers_pair_user').on(t.pair_id, t.user_id),
+}));
+
+export const packSpins = table('pack_spins', {
+  id: text('id').primaryKey(),
+  pair_id: text('pair_id').notNull(),
+  pack_id: text('pack_id').notNull(),
+  demo_question_id: integer('demo_question_id').notNull(),
+  created_at: text('created_at').notNull(),
+}, (t) => ({
+  pairPackSpinIdx: index('idx_pack_spins_pair_pack').on(t.pair_id, t.pack_id),
 }));
 
 export const purchases = table('purchases', {

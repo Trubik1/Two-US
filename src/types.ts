@@ -6,6 +6,7 @@ export interface User {
   photo_url?: string;
   pair_id?: string | null;
   is_admin?: boolean;
+  notifications_enabled?: boolean;
   created_at?: string;
 }
 
@@ -38,6 +39,9 @@ export interface TodayQuestionResponse {
   partnerAnswered: boolean;
   partnerAnswer: string | null;
   isRevealed: boolean;
+  partnerReaction?: string | null;
+  myReaction?: string | null;
+  streak?: number;
   daysTogether: number;
   totalAnswered: number;
   partner: User | null;
@@ -56,6 +60,7 @@ export interface StoreItem {
   badge: string;
   color: string;
   isPurchased?: boolean;
+  hasSpunDemo?: boolean;
 }
 
 export interface ArchiveItem {

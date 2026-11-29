@@ -83,6 +83,7 @@ storeRouter.get('/items', (req: Request, res: Response) => {
   try {
     const userId = Number(req.query.userId);
     let purchasedItemIds = new Set<string>();
+    let spunPackIds = new Set<string>();
 
     if (userId) {
       const user = db.prepare('SELECT pair_id FROM users WHERE id = ?').get(userId) as any;
@@ -96,12 +97,18 @@ storeRouter.get('/items', (req: Request, res: Response) => {
             purchasedItemIds.add(r.item_id);
           }
         });
+
+        const spins = db.prepare('SELECT pack_id FROM pack_spins WHERE pair_id = ?').all(user.pair_id) as any[];
+        spins.forEach((s) => {
+          if (s.pack_id) spunPackIds.add(s.pack_id);
+        });
       }
     }
 
     const items = STORE_ITEMS_CONFIG.map(item => ({
       ...item,
       isPurchased: item.itemType === 'pack' ? purchasedItemIds.has(item.id) : false,
+      hasSpunDemo: item.itemType === 'pack' ? spunPackIds.has(item.id) : false,
     }));
 
     res.json({ ok: true, items });

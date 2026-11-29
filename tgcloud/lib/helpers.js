@@ -1,5 +1,5 @@
 import { api } from 'sdk';
-export { escapeHtml, isValidDateStr, isAdminUser } from './security.js';
+export { escapeHtml, isValidDateStr, isAdminUser, ALLOWED_REACTIONS, toMoscowDateStr, computeStreak } from './security.js';
 
 export const APP_URL = 'https://app9127420400.tgcloud.ai';
 export const BOT_USERNAME = 'two_us_bot';

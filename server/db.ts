@@ -33,6 +33,7 @@ export function initDatabase() {
       username TEXT,
       photo_url TEXT,
       pair_id TEXT,
+      notifications_enabled INTEGER DEFAULT 1,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -73,9 +74,19 @@ export function initDatabase() {
       question_id INTEGER NOT NULL,
       user_id INTEGER NOT NULL,
       answer_text TEXT NOT NULL,
+      reaction TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(pair_id) REFERENCES pairs(id),
       FOREIGN KEY(question_id) REFERENCES questions(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS pack_spins (
+      id TEXT PRIMARY KEY,
+      pair_id TEXT NOT NULL,
+      pack_id TEXT NOT NULL,
+      demo_question_id INTEGER NOT NULL,
+      spun_by_user_id INTEGER,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
 
     CREATE TABLE IF NOT EXISTS purchases (
@@ -106,6 +117,15 @@ export function initDatabase() {
   } catch {}
   try {
     db.exec(`ALTER TABLE pairs ADD COLUMN relationship_start_date TEXT`);
+  } catch (e) {}
+  try {
+    db.exec(`ALTER TABLE users ADD COLUMN notifications_enabled INTEGER DEFAULT 1`);
+  } catch (e) {}
+  try {
+    db.exec(`ALTER TABLE answers ADD COLUMN reaction TEXT`);
+  } catch {}
+  try {
+    db.exec(`ALTER TABLE pack_spins ADD COLUMN spun_by_user_id INTEGER`);
   } catch {}
 
   seedDefaultData();

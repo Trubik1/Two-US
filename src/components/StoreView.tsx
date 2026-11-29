@@ -8,6 +8,7 @@ import { fireHeartsExplosion, fireSuperMatchHearts } from '../utils/confetti.js'
 import { BlindRevealCard } from './BlindRevealCard.js';
 import { AnswerInput } from './AnswerInput.js';
 import { TelegramStarIcon } from './TelegramStarIcon.js';
+import { PackRouletteModal } from './PackRouletteModal.js';
 
 interface StoreViewProps {
   user: User;
@@ -31,6 +32,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
   const [packData, setPackData] = useState<any>(null);
   const [packLoading, setPackLoading] = useState(false);
   const [packSubmitting, setPackSubmitting] = useState(false);
+  const [roulettePack, setRoulettePack] = useState<StoreItem | null>(null);
 
   const openPackModal = async (packId: string, orderNum?: number) => {
     setActivePackId(packId);
@@ -219,19 +221,34 @@ export const StoreView: React.FC<StoreViewProps> = ({
       <div className="grid grid-cols-2 gap-3">
         {packs.map((item) => {
           const isPurchased = Boolean(item.isPurchased);
+          const hasSpunDemo = Boolean(item.hasSpunDemo);
           const isLoading = loadingItemId === item.id;
 
           return (
             <div
               key={item.id}
-              onClick={() => !isLoading && handlePurchase(item)}
+              onClick={() => {
+                if (isLoading) return;
+                if (isPurchased) {
+                  openPackModal(item.id);
+                } else {
+                  setRoulettePack(item);
+                }
+              }}
               className={`liquid-glass p-4 flex flex-col justify-between gap-3.5 cursor-pointer transition-all active:scale-[0.98] ${
                 isPurchased ? 'border-white/25 bg-white/[0.06]' : 'hover:border-white/20'
               }`}
             >
               <div className="flex flex-col gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center shrink-0">
-                  {getItemIcon(item.icon)}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center shrink-0">
+                    {getItemIcon(item.icon)}
+                  </div>
+                  {!isPurchased && !hasSpunDemo && (
+                    <span className="text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-300/30 text-amber-300">
+                      1 спин free
+                    </span>
+                  )}
                 </div>
                 <div>
                   <h3 className="font-semibold text-sm text-white leading-snug">
@@ -243,7 +260,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 </div>
               </div>
 
-              <div className="pt-2.5 border-t border-white/8 flex items-center justify-between">
+              <div className="pt-2.5 border-t border-white/8 flex items-center justify-between gap-1.5">
                 {isPurchased ? (
                   <span className="w-full py-1.5 rounded-xl bg-white text-black text-xs font-semibold flex items-center justify-center gap-1">
                     <span>Открыть</span>
@@ -255,7 +272,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
                       <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                     ) : (
                       <>
-                        <span>{item.starsAmount}</span>
+                        <span>{hasSpunDemo ? `Купить · ${item.starsAmount}` : `Демо / ${item.starsAmount}`}</span>
                         <TelegramStarIcon className="w-3.5 h-3.5" />
                       </>
                     )}
@@ -326,20 +343,37 @@ export const StoreView: React.FC<StoreViewProps> = ({
                   <div className="flex items-center justify-between text-xs text-neutral-400">
                     <span>Вопрос #{packData.question.order_num}</span>
                     <div className="flex items-center gap-1.5">
-                      <button
-                        disabled={packData.question.order_num <= 1}
-                        onClick={() => openPackModal(activePackId, packData.question.order_num - 1)}
-                        className="p-1.5 rounded-lg bg-white/[0.06] border border-white/12 text-white disabled:opacity-30"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <button
-                        disabled={packData.question.order_num >= packData.totalInPack}
-                        onClick={() => openPackModal(activePackId, packData.question.order_num + 1)}
-                        className="p-1.5 rounded-lg bg-white/[0.06] border border-white/12 text-white disabled:opacity-30"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
+                      {packData.isPurchased && (
+                        <>
+                          <button
+                            onClick={() => {
+                              const currentPack = packs.find((p) => p.id === activePackId);
+                              if (currentPack) {
+                                setActivePackId(null);
+                                setPackData(null);
+                                setRoulettePack(currentPack);
+                              }
+                            }}
+                            className="px-2 py-1 rounded-lg bg-white/[0.06] border border-white/12 text-[11px] text-amber-300 font-medium"
+                          >
+                            Рулетка
+                          </button>
+                          <button
+                            disabled={packData.question.order_num <= 1}
+                            onClick={() => openPackModal(activePackId, packData.question.order_num - 1)}
+                            className="p-1.5 rounded-lg bg-white/[0.06] border border-white/12 text-white disabled:opacity-30"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
+                          <button
+                            disabled={packData.question.order_num >= packData.totalInPack}
+                            onClick={() => openPackModal(activePackId, packData.question.order_num + 1)}
+                            className="p-1.5 rounded-lg bg-white/[0.06] border border-white/12 text-white disabled:opacity-30"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                   <h3 className="text-lg font-semibold text-white leading-snug">
@@ -353,6 +387,13 @@ export const StoreView: React.FC<StoreViewProps> = ({
                   partnerAnswer={packData.partnerAnswer}
                   isRevealed={packData.isRevealed}
                   myAnswer={packData.myAnswer}
+                  partnerReaction={packData.partnerReaction}
+                  onReact={async (reaction) => {
+                    const res = await api.reactToAnswer(user.id, packData.question.id, reaction);
+                    if (res.ok) {
+                      setPackData((prev: any) => prev ? { ...prev, partnerReaction: reaction } : prev);
+                    }
+                  }}
                   onNudgePartner={() => api.nudgePartner(user.id)}
                 />
 
@@ -368,6 +409,16 @@ export const StoreView: React.FC<StoreViewProps> = ({
         </div>,
         document.body
       )}
+
+      <PackRouletteModal
+        isOpen={Boolean(roulettePack)}
+        onClose={() => setRoulettePack(null)}
+        userId={user.id}
+        pack={roulettePack}
+        onOpenQuestion={(packId, orderNum) => openPackModal(packId, orderNum)}
+        onBuyPack={(pack) => handlePurchase(pack)}
+        onSpunDemo={() => onRefresh()}
+      />
     </div>
   );
 };

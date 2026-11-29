@@ -4,6 +4,18 @@ import { validateTelegramInitData, TelegramUserData } from '../telegram.js';
 
 export const authRouter = Router();
 
+authRouter.post('/notifications', (req: Request, res: Response) => {
+  try {
+    const { userId, enabled } = req.body;
+    if (!userId) return res.status(400).json({ ok: false, error: 'userId required' });
+    db.prepare('UPDATE users SET notifications_enabled = ? WHERE id = ?').run(enabled ? 1 : 0, Number(userId));
+    res.json({ ok: true, notifications_enabled: Boolean(enabled) });
+  } catch (err: any) {
+    console.error('Toggle notifications error:', err);
+    res.status(500).json({ ok: false, error: 'Внутренняя ошибка сервера' });
+  }
+});
+
 authRouter.post('/', (req: Request, res: Response) => {
   try {
     const { initData, devUserId, devName, devUsername } = req.body;

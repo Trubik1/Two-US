@@ -1,13 +1,25 @@
 import { EndpointError } from 'sdk';
 import { db, eq, and, asc } from 'sdk/db';
-import { users, pairs, questions, questionPacks, answers, customQuestions, purchases } from '../schema.js';
+import { users, pairs, questions, questionPacks, answers, customQuestions, purchases, packSpins } from '../schema.js';
 import { ensureSeeded } from '../lib/seed.js';
-import { APP_URL, calculateDaysTogether, escapeHtml, randomId, sendTelegramNotification } from '../lib/helpers.js';
+import {
+  APP_URL,
+  ALLOWED_REACTIONS,
+  calculateDaysTogether,
+  computeStreak,
+  escapeHtml,
+  randomId,
+  sendTelegramNotification,
+  toMoscowDateStr,
+} from '../lib/helpers.js';
 
-function toMoscowDateStr(isoOrDate) {
-  const d = new Date(isoOrDate);
-  if (Number.isNaN(d.getTime())) return '';
-  return new Date(d.getTime() + 3 * 3600 * 1000).toISOString().slice(0, 10);
+function buildReelItems(pool, winningQ, length = 24, winIndex = 19) {
+  const items = [];
+  for (let i = 0; i < length; i++) {
+    const q = i === winIndex ? winningQ : pool[Math.floor(Math.random() * pool.length)];
+    items.push({ id: q.id, question_text: q.question_text, order_num: q.order_num });
+  }
+  return items;
 }
 
 export default async function (input, ctx) {
@@ -139,11 +151,12 @@ export default async function (input, ctx) {
     const isRevealed = Boolean(myAnswer && partnerAnswered);
     const partnerAnswer = isRevealed ? state.partnerRow.answer_text : null;
 
-    const allPairAnswers = await db.select({ question_id: answers.question_id })
+    const allPairAnswers = await db.select()
       .from(answers)
       .where(eq(answers.pair_id, pair.id))
       .all();
     const totalAnswered = new Set(allPairAnswers.map((a) => a.question_id)).size;
+    const streak = computeStreak(allPairAnswers, user.id, partnerId);
 
     return {
       ok: true,
@@ -152,6 +165,9 @@ export default async function (input, ctx) {
       partnerAnswered,
       partnerAnswer,
       isRevealed,
+      partnerReaction: isRevealed ? (state.partnerRow?.reaction || null) : null,
+      myReaction: isRevealed ? (state.myRow?.reaction || null) : null,
+      streak,
       daysTogether: calculateDaysTogether(pair),
       totalAnswered,
       partner,
@@ -278,6 +294,129 @@ export default async function (input, ctx) {
     return { ok: true, message: 'Следующий вопрос успешно открыт!' };
   }
 
+  if (action === 'react') {
+    const questionId = Number(input?.questionId);
+    const reaction = String(input?.reaction || '');
+    if (!questionId || !ALLOWED_REACTIONS.includes(reaction)) {
+      throw new EndpointError('Недопустимая реакция', { code: 'INVALID_REACTION' });
+    }
+    if (!partnerId) {
+      throw new EndpointError('Партнер еще не подключен', { code: 'NO_PARTNER' });
+    }
+
+    const myAns = await db.select().from(answers)
+      .where(and(eq(answers.pair_id, pair.id), eq(answers.question_id, questionId), eq(answers.user_id, user.id)))
+      .get();
+    const partnerAns = await db.select().from(answers)
+      .where(and(eq(answers.pair_id, pair.id), eq(answers.question_id, questionId), eq(answers.user_id, partnerId)))
+      .get();
+
+    if (!myAns || !partnerAns) {
+      throw new EndpointError('Реакция доступна только после раскрытия обоих ответов', { code: 'NOT_REVEALED' });
+    }
+
+    await db.update(answers)
+      .set({ reaction })
+      .where(eq(answers.id, partnerAns.id))
+      .run();
+
+    await sendTelegramNotification(
+      partnerId,
+      `✨ <b>${escapeHtml(user.first_name)} отреагировал(а) на твой ответ: ${reaction}</b>\n\nЗагляни в Two Us!`,
+      { inline_keyboard: [[{ text: '✨ Открыть Two Us', web_app: { url: APP_URL } }]] }
+    );
+
+    return { ok: true, reaction };
+  }
+
+  if (action === 'pack_spin') {
+    const packId = String(input?.packId || '');
+    if (!packId) throw new EndpointError('packId required', { code: 'BAD_REQUEST' });
+
+    const packRow = await db.select().from(questionPacks).where(eq(questionPacks.id, packId)).get();
+    const packQuestions = await db.select().from(questions)
+      .where(eq(questions.pack_id, packId))
+      .orderBy(asc(questions.order_num))
+      .all();
+
+    if (!packQuestions.length) {
+      throw new EndpointError('Вопросы пака не найдены', { code: 'NO_QUESTIONS' });
+    }
+
+    const purchase = await db.select().from(purchases)
+      .where(and(eq(purchases.pair_id, pair.id), eq(purchases.item_id, packId)))
+      .get();
+
+    const formatQ = (q) => ({
+      id: q.id,
+      pack_id: q.pack_id,
+      pack_title: packRow?.title || 'Тематический пак',
+      pack_icon: packRow?.icon || 'Sparkles',
+      question_text: q.question_text,
+      order_num: q.order_num,
+    });
+
+    if (!purchase) {
+      const spinId = `${pair.id}_${packId}`;
+      const existingSpin = await db.select().from(packSpins).where(eq(packSpins.id, spinId)).get();
+      if (existingSpin) {
+        const demoQ = packQuestions.find((q) => q.id === existingSpin.demo_question_id) || packQuestions[0];
+        return {
+          ok: true,
+          isDemo: true,
+          alreadySpun: true,
+          allCompleted: false,
+          question: formatQ(demoQ),
+          reelItems: [],
+        };
+      }
+
+      const chosenQ = packQuestions[Math.floor(Math.random() * packQuestions.length)];
+      await db.insert(packSpins).values({
+        id: spinId,
+        pair_id: pair.id,
+        pack_id: packId,
+        demo_question_id: chosenQ.id,
+        created_at: new Date().toISOString(),
+      }).run();
+
+      return {
+        ok: true,
+        isDemo: true,
+        alreadySpun: false,
+        allCompleted: false,
+        question: formatQ(chosenQ),
+        reelItems: buildReelItems(packQuestions, chosenQ),
+      };
+    }
+
+    const pairAnswers = await db.select().from(answers).where(eq(answers.pair_id, pair.id)).all();
+    const unanswered = packQuestions.filter((q) =>
+      !pairAnswers.some((a) => a.question_id === q.id && a.user_id === user.id)
+    );
+
+    if (!unanswered.length) {
+      return {
+        ok: true,
+        isDemo: false,
+        alreadySpun: false,
+        allCompleted: true,
+        question: null,
+        reelItems: [],
+      };
+    }
+
+    const chosenQ = unanswered[Math.floor(Math.random() * unanswered.length)];
+    return {
+      ok: true,
+      isDemo: false,
+      alreadySpun: false,
+      allCompleted: false,
+      question: formatQ(chosenQ),
+      reelItems: buildReelItems(packQuestions, chosenQ),
+    };
+  }
+
   if (action === 'pack_question') {
     const packId = String(input?.packId || '');
     if (!packId) throw new EndpointError('packId required', { code: 'BAD_REQUEST' });
@@ -285,7 +424,12 @@ export default async function (input, ctx) {
     const purchase = await db.select().from(purchases)
       .where(and(eq(purchases.pair_id, pair.id), eq(purchases.item_id, packId)))
       .get();
-    if (!purchase) {
+    const spinId = `${pair.id}_${packId}`;
+    const existingSpin = !purchase
+      ? await db.select().from(packSpins).where(eq(packSpins.id, spinId)).get()
+      : null;
+
+    if (!purchase && !existingSpin) {
       throw new EndpointError('Этот пак ещё не открыт', { code: 'NOT_PURCHASED' });
     }
 
@@ -303,10 +447,11 @@ export default async function (input, ctx) {
     let targetQ = null;
     const requestedOrder = Number(input?.orderNum || 0);
 
-    if (requestedOrder >= 1 && requestedOrder <= packQuestions.length) {
+    if (!purchase && existingSpin) {
+      targetQ = packQuestions.find((q) => q.id === existingSpin.demo_question_id) || packQuestions[0];
+    } else if (requestedOrder >= 1 && requestedOrder <= packQuestions.length) {
       targetQ = packQuestions[requestedOrder - 1];
     } else {
-      // Find first question in pack where current user hasn't answered yet, or first question
       targetQ = packQuestions.find((q) =>
         !pairAnswers.some((a) => a.question_id === q.id && a.user_id === user.id)
       ) || packQuestions[0];
@@ -332,10 +477,12 @@ export default async function (input, ctx) {
         order_num: targetQ.order_num,
       },
       totalInPack: packQuestions.length,
+      isPurchased: Boolean(purchase),
       myAnswer,
       partnerAnswered,
       isRevealed,
       partnerAnswer: isRevealed ? partnerAns.answer_text : null,
+      partnerReaction: isRevealed ? (partnerAns.reaction || null) : null,
     };
   }
 

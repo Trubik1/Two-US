@@ -303,6 +303,74 @@ describe('Couple Q&A Automated Test Suite', () => {
 
     const check = await apiCall(`/api/questions/today?userId=${user1Id}`, { method: 'GET' });
     assert.equal(check.data.isRevealed, true, 'Must be revealed after admin force reveal');
+    assert.ok(check.data.streak >= 1, 'Streak should be >= 1 when both answered today');
+  });
+
+  test('15b. Notifications toggle updates user preference', async () => {
+    const offRes = await apiCall('/api/auth/notifications', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id, enabled: false }),
+    });
+    assert.equal(offRes.status, 200);
+    assert.equal(offRes.data.notifications_enabled, false);
+
+    const onRes = await apiCall('/api/auth/notifications', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id, enabled: true }),
+    });
+    assert.equal(onRes.status, 200);
+    assert.equal(onRes.data.notifications_enabled, true);
+  });
+
+  test('15c. Partner reaction persists and is returned on today question', async () => {
+    const todayRes = await apiCall(`/api/questions/today?userId=${user1Id}`, { method: 'GET' });
+    const qId = todayRes.data.question.id;
+
+    const reactRes = await apiCall('/api/questions/react', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id, questionId: qId, reaction: '❤️' }),
+    });
+    assert.equal(reactRes.status, 200);
+    assert.equal(reactRes.data.reaction, '❤️');
+
+    const check = await apiCall(`/api/questions/today?userId=${user1Id}`, { method: 'GET' });
+    assert.equal(check.data.partnerReaction, '❤️');
+  });
+
+  test('15d. Pack roulette gives 1 free demo spin per pair+pack without repeats', async () => {
+    const spin1 = await apiCall('/api/questions/pack-spin', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id, packId: 'spicy_18' }),
+    });
+    assert.equal(spin1.status, 200);
+    assert.equal(spin1.data.isDemo, true);
+    assert.equal(spin1.data.alreadySpun, false);
+    assert.equal(spin1.data.reelItems.length, 24);
+    const spunQId = spin1.data.question.id;
+
+    // Partner spinning same unpurchased pack gets the same demo question without a second free spin
+    const spin2 = await apiCall('/api/questions/pack-spin', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user2Id, packId: 'spicy_18' }),
+    });
+    assert.equal(spin2.status, 200);
+    assert.equal(spin2.data.isDemo, true);
+    assert.equal(spin2.data.alreadySpun, true);
+    assert.equal(spin2.data.question.id, spunQId);
+
+    // Demo question is playable via pack endpoint
+    const packQ = await apiCall(`/api/questions/pack/spicy_18?userId=${user1Id}`, { method: 'GET' });
+    assert.equal(packQ.status, 200);
+    assert.equal(packQ.data.question.id, spunQId);
+    assert.equal(packQ.data.isPurchased, false);
+  });
+
+  test('15e. Admin stats includes product analytics', async () => {
+    const { status, data } = await apiCall(`/api/admin/stats?userId=${user1Id}`, { method: 'GET' });
+    assert.equal(status, 200);
+    assert.ok(data.analytics, 'analytics object must be present');
+    assert.ok(data.analytics.activeTodayPairs >= 1);
+    assert.equal(typeof data.analytics.totalStarsEarned, 'number');
   });
 
   test('16. Admin unlocks all 5 thematic packs for pair', async () => {

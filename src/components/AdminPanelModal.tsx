@@ -12,6 +12,7 @@ import {
   RefreshCw,
   ChevronLeft,
   ChevronRight,
+  BellRing,
 } from 'lucide-react';
 import { User, Pair } from '../types.js';
 import { api } from '../api.js';
@@ -39,6 +40,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'controls' | 'directory'>('controls');
   const [stats, setStats] = useState<any>(null);
+  const [analytics, setAnalytics] = useState<any>(null);
   const [pairsList, setPairsList] = useState<any[]>([]);
   const [usersList, setUsersList] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -60,6 +62,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
       const res = await api.adminGetStats(user.id);
       if (res.ok) {
         if (res.stats) setStats(res.stats);
+        if (res.analytics) setAnalytics(res.analytics);
         if (res.pairs) setPairsList(res.pairs);
         if (res.users) setUsersList(res.users);
       }
@@ -79,6 +82,17 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     tg.haptic.notification('error');
     setErrorMessage(msg);
     setTimeout(() => setErrorMessage(null), 4000);
+  };
+
+  const handleSendReminders = async () => {
+    setLoading(true);
+    try {
+      const res = await api.adminSendDailyReminders(user.id);
+      if (res.ok) notifySuccess(res.message || `Отправлено напоминаний: ${res.sentCount || 0}`);
+      else notifyError(res.error || 'Ошибка рассылки');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSetQuestion = async (customIndex?: number) => {
@@ -225,6 +239,24 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
           </div>
         )}
 
+        {/* Product Analytics Row */}
+        {analytics && (
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="liquid-glass p-3 text-center">
+              <div className="text-[11px] text-neutral-400">DAU (пары)</div>
+              <div className="text-base font-bold text-emerald-300 mt-0.5">{analytics.activeTodayPairs}</div>
+            </div>
+            <div className="liquid-glass p-3 text-center">
+              <div className="text-[11px] text-neutral-400">Ждут ответа</div>
+              <div className="text-base font-bold text-amber-300 mt-0.5">{analytics.pendingPairsCount}</div>
+            </div>
+            <div className="liquid-glass p-3 text-center">
+              <div className="text-[11px] text-neutral-400">Выручка ⭐</div>
+              <div className="text-base font-bold text-white mt-0.5">{analytics.totalStarsEarned}</div>
+            </div>
+          </div>
+        )}
+
         {/* Tabs */}
         <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/10">
           <button
@@ -343,6 +375,14 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   <span>Сбросить партнёра</span>
                 </button>
               </div>
+              <button
+                onClick={handleSendReminders}
+                disabled={loading}
+                className="w-full py-2.5 px-3 rounded-xl bg-white/[0.08] hover:bg-white/14 border border-white/16 text-xs font-semibold text-white flex items-center justify-center gap-1.5 disabled:opacity-40"
+              >
+                <BellRing className="w-3.5 h-3.5 text-amber-300" />
+                <span>Напомнить не ответившим</span>
+              </button>
             </div>
 
             {/* Packs & Animations */}

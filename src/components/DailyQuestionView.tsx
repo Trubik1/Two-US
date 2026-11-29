@@ -17,8 +17,10 @@ interface DailyQuestionViewProps {
   partnerAnswered: boolean;
   partnerAnswer: string | null;
   isRevealed: boolean;
+  partnerReaction?: string | null;
   pairIndex: number;
   onAnswerSubmitted: (answer: string) => Promise<void>;
+  onReact?: (reaction: string) => Promise<void>;
   onTriggerMarathon: () => void;
   onOpenStore: () => void;
 }
@@ -42,8 +44,10 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
   partnerAnswered,
   partnerAnswer,
   isRevealed,
+  partnerReaction,
   pairIndex,
   onAnswerSubmitted,
+  onReact,
   onTriggerMarathon,
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -167,6 +171,8 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
           partnerAnswer={partnerAnswer}
           isRevealed={isRevealed}
           myAnswer={myAnswer}
+          partnerReaction={partnerReaction}
+          onReact={onReact}
           onNudgePartner={() => api.nudgePartner(user.id)}
         />
       </div>

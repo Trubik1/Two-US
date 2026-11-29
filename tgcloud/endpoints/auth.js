@@ -13,6 +13,15 @@ export default async function (input, ctx) {
   }
 
   const userId = Number(tgUser.id);
+
+  if (input?.action === 'toggle_notifications') {
+    const enabled = Boolean(input?.enabled);
+    await db.update(users)
+      .set({ notifications_enabled: enabled })
+      .where(eq(users.id, userId))
+      .run();
+    return { ok: true, notifications_enabled: enabled };
+  }
   const firstName = tgUser.first_name || 'Пользователь';
   const lastName = tgUser.last_name || null;
   const username = tgUser.username || null;
