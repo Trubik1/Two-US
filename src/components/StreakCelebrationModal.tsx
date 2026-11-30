@@ -12,7 +12,7 @@ interface StreakCelebrationModalProps {
 
 const WEEK_DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
-type AnimStage = 'dormant' | 'igniting' | 'counted' | 'weeklit';
+type DuoStage = 'dormant' | 'squash' | 'leap' | 'land' | 'extend' | 'settled';
 
 function getMoscowDayIndex(): number {
   const msk = new Date(Date.now() + 3 * 3600 * 1000);
@@ -22,9 +22,9 @@ function getMoscowDayIndex(): number {
 function pluralDays(n: number): string {
   const mod10 = n % 10;
   const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return 'день';
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'дня';
-  return 'дней';
+  if (mod10 === 1 && mod100 !== 11) return 'день подряд';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'дня подряд';
+  return 'дней подряд';
 }
 
 export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
@@ -33,235 +33,305 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
   streak,
   partnerName,
 }) => {
-  const [stage, setStage] = useState<AnimStage>('dormant');
+  const [stage, setStage] = useState<DuoStage>('dormant');
 
   useEffect(() => {
     if (!isOpen || streak < 1) return;
 
     setStage('dormant');
-    tg.haptic.impact('light');
 
     const t1 = window.setTimeout(() => {
-      setStage('igniting');
-    }, 280);
+      setStage('squash');
+      tg.haptic.impact('light');
+    }, 320);
 
     const t2 = window.setTimeout(() => {
-      setStage('counted');
+      setStage('leap');
       tg.haptic.impact('medium');
-    }, 980);
+    }, 520);
 
     const t3 = window.setTimeout(() => {
-      setStage('weeklit');
+      setStage('land');
+      tg.haptic.impact('heavy');
+    }, 860);
+
+    const t4 = window.setTimeout(() => {
+      setStage('extend');
       tg.haptic.notification('success');
-    }, 1320);
+    }, 1360);
+
+    const t5 = window.setTimeout(() => {
+      setStage('settled');
+    }, 1950);
 
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
       window.clearTimeout(t3);
+      window.clearTimeout(t4);
+      window.clearTimeout(t5);
     };
   }, [isOpen, streak]);
 
   if (!isOpen || streak < 1) return null;
 
   const prevStreak = Math.max(0, streak - 1);
-  const isIgnited = stage !== 'dormant';
-  const isCounted = stage === 'counted' || stage === 'weeklit';
-  const isWeekLit = stage === 'weeklit';
+  const isDormant = stage === 'dormant';
+  const isSquash = stage === 'squash';
+  const isLeap = stage === 'leap';
+  const isRevealed = stage === 'land' || stage === 'extend' || stage === 'settled';
+  const isExtended = stage === 'extend' || stage === 'settled';
 
   const todayIdx = getMoscowDayIndex();
   const activeStartIdx = Math.max(0, todayIdx - (streak - 1));
-  const ringRadius = 46;
-  const ringCircumference = 2 * Math.PI * ringRadius;
+  const preExtendCount = Math.max(0, todayIdx - activeStartIdx);
+  const fullCount = todayIdx - activeStartIdx + 1;
+  const pillCount = isExtended ? fullCount : preExtendCount;
+
+  // Flame transform per stage
+  let flameTransform = 'translateY(0px) scaleX(1) scaleY(1)';
+  let flameTransition = 'transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1)';
+  if (isSquash) {
+    flameTransform = 'translateY(24px) scaleX(1.38) scaleY(0.54)';
+    flameTransition = 'transform 180ms cubic-bezier(0.4, 0, 0.2, 1)';
+  } else if (isLeap) {
+    flameTransform = 'translateY(-44px) scaleX(0.88) scaleY(1.16)';
+    flameTransition = 'transform 280ms cubic-bezier(0.16, 1, 0.3, 1)';
+  } else if (isRevealed) {
+    flameTransform = 'translateY(0px) scaleX(1) scaleY(1)';
+    flameTransition = 'transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1)';
+  }
 
   return createPortal(
     <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/82 backdrop-blur-xl animate-fadeIn"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-between px-6 py-10 bg-[#0A0E12] animate-fadeIn select-none"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="liquid-glass w-full max-w-sm p-6 sm:p-7 shadow-2xl relative flex flex-col items-center text-center gap-5 border border-white/14"
-      >
+      {/* Top Close */}
+      <div className="w-full max-w-sm flex justify-end">
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 p-2 rounded-full text-neutral-400 hover:text-white hover:bg-white/10 transition-colors"
+          className="p-2 rounded-full text-neutral-500 hover:text-white hover:bg-white/10 transition-colors"
           aria-label="Закрыть"
         >
-          <X className="w-4 h-4" />
+          <X className="w-5 h-5" />
         </button>
+      </div>
 
-        {/* Phased Flame Emblem (Grey -> Bottom-to-Top Color Ignition + Progress Ring) */}
-        <div className="relative mt-2 w-28 h-28 flex items-center justify-center">
-          <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 104 104">
-            <circle
-              cx="52"
-              cy="52"
-              r={ringRadius}
-              fill="none"
-              stroke="rgba(255,255,255,0.08)"
-              strokeWidth="3"
-            />
-            <circle
-              cx="52"
-              cy="52"
-              r={ringRadius}
-              fill="none"
-              stroke="#F59E0B"
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeDasharray={ringCircumference}
-              strokeDashoffset={isIgnited ? 0 : ringCircumference}
-              style={{
-                transition: 'stroke-dashoffset 720ms cubic-bezier(0.22, 1, 0.36, 1)',
-              }}
-            />
-          </svg>
+      {/* Center Stage */}
+      <div className="w-full max-w-sm flex flex-col items-center text-center">
+        {/* Flame + Shadow + Sparks */}
+        <div className="relative w-44 h-44 flex items-center justify-center">
+          {/* Speed streaks during leap */}
+          {isLeap && (
+            <svg viewBox="0 0 160 160" className="absolute inset-0 w-full h-full pointer-events-none">
+              <line x1="42" y1="70" x2="42" y2="128" stroke="#FFC800" strokeWidth="3.5" strokeLinecap="round" opacity="0.75" />
+              <line x1="118" y1="64" x2="118" y2="122" stroke="#FFC800" strokeWidth="3.5" strokeLinecap="round" opacity="0.75" />
+              <line x1="80" y1="95" x2="80" y2="145" stroke="#FF9600" strokeWidth="5" strokeLinecap="round" opacity="0.65" />
+            </svg>
+          )}
 
+          {/* Sparks & diamond confetti burst on land */}
+          {stage === 'land' && (
+            <svg viewBox="0 0 180 180" className="absolute inset-0 w-full h-full pointer-events-none animate-duo-spark">
+              <line x1="46" y1="54" x2="34" y2="34" stroke="#FFC800" strokeWidth="3.5" strokeLinecap="round" />
+              <line x1="90" y1="30" x2="90" y2="10" stroke="#FFC800" strokeWidth="3.5" strokeLinecap="round" />
+              <line x1="134" y1="54" x2="146" y2="34" stroke="#FFC800" strokeWidth="3.5" strokeLinecap="round" />
+              <rect x="52" y="24" width="7" height="7" rx="1.5" fill="#FF4B4B" transform="rotate(25 55 27)" />
+              <rect x="122" y="22" width="7" height="7" rx="1.5" fill="#FF4B4B" transform="rotate(-20 125 25)" />
+              <circle cx="30" cy="70" r="3.5" fill="#FFC800" />
+              <circle cx="150" cy="68" r="3.5" fill="#FFC800" />
+            </svg>
+          )}
+
+          {/* Soft dark elliptical floor shadow */}
           <div
-            className="relative w-14 h-16 transition-transform duration-500"
+            className="absolute bottom-3 w-24 h-5 rounded-full bg-black/55 transition-transform duration-300"
             style={{
-              transform: stage === 'igniting' ? 'scale(1.07)' : 'scale(1)',
+              transform: isSquash ? 'scaleX(1.3)' : isLeap ? 'scaleX(0.65)' : 'scaleX(1)',
+            }}
+          />
+
+          {/* The Flame SVG */}
+          <div
+            className="relative w-32 h-36"
+            style={{
+              transform: flameTransform,
+              transition: flameTransition,
+              transformOrigin: 'center bottom',
+            }}
+          >
+            {isDormant ? (
+              /* Dormant Slate-Grey Flat Vector Flame */
+              <svg viewBox="0 0 120 140" className="w-full h-full">
+                <path
+                  d="M65 8C65 8 98 38 98 76C98 106 82 128 60 128C35 128 22 108 22 80C22 61 32 45 36 41C38 49 43 54 49 52C44 37 54 18 65 8Z"
+                  fill="#4B5963"
+                />
+                <path
+                  d="M61 72C61 72 78 86 78 103C78 115 70 124 59 124C48 124 41 115 41 104C41 90 61 72 61 72Z"
+                  fill="#37464F"
+                />
+              </svg>
+            ) : isSquash ? (
+              /* Squash & Anticipation Blob (Golden-Yellow + Coral Core) */
+              <svg viewBox="0 0 120 140" className="w-full h-full">
+                <rect x="14" y="48" width="92" height="78" rx="39" fill="#FFC800" />
+                <path
+                  d="M58 68C72 68 82 78 82 92C82 106 70 114 56 114C42 114 34 104 34 92C34 80 44 68 58 68Z"
+                  fill="#FF4B4B"
+                />
+              </svg>
+            ) : (
+              /* Lit 3-Layer "Stronger" Duolingo Flame */
+              <svg viewBox="0 0 120 140" className="w-full h-full">
+                <defs>
+                  <linearGradient id="duoInnerGrad" x1="60" y1="36" x2="60" y2="124" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#FF4B4B" />
+                    <stop offset="100%" stopColor="#FF9600" />
+                  </linearGradient>
+                </defs>
+                {/* Outer Golden-Yellow Layer */}
+                <path
+                  d="M65 8C65 8 100 38 100 76C100 107 83 128 60 128C34 128 20 107 20 79C20 60 31 44 36 39C38 48 43 54 50 51C44 36 54 18 65 8Z"
+                  fill="#FFC800"
+                />
+                {/* Middle Coral-to-Orange Layer */}
+                <path
+                  d="M63 34C63 34 88 58 88 84C88 106 76 122 60 122C42 122 33 106 33 86C33 73 41 62 45 58C46 64 50 68 55 66C51 55 56 42 63 34Z"
+                  fill="url(#duoInnerGrad)"
+                />
+                {/* Crisp White Core Teardrop */}
+                <path
+                  d="M60 76C60 76 74 88 74 102C74 112 68 119 59 119C50 119 45 112 45 103C45 91 60 76 60 76Z"
+                  fill="#FFFFFF"
+                />
+              </svg>
+            )}
+          </div>
+        </div>
+
+        {/* Big Rounded Counter + Label */}
+        <div className="mt-2 flex flex-col items-center">
+          <div
+            className="text-[72px] leading-none font-black tracking-tight tabular-nums transition-all duration-300"
+            style={{
+              color: isRevealed ? '#FF9600' : '#37464F',
+              transform: stage === 'land' ? 'scale(1.12)' : 'scale(1)',
               transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
             }}
           >
-            {/* Dormant Monochrome Grey Flame */}
-            <svg viewBox="0 0 64 76" className="w-full h-full">
-              <path
-                d="M34.5 4C34.5 4 49 18.5 49 36C49 41.2 47.4 45.9 44.7 49.7C46.3 46.8 47 43.3 46.3 39.6C45.3 34.4 41.2 30.8 41.2 30.8C41.2 30.8 41.6 38.2 36.8 42.1C33.4 44.9 29.8 43.2 29.8 43.2C29.8 43.2 31.8 36.4 27.6 31.5C24.9 28.4 20.5 27.2 20.5 27.2C20.5 27.2 15 34.8 15 44C15 58.9 23.2 70 34 70C47.8 70 56 59.3 56 44.5C56 24.4 34.5 4 34.5 4Z"
-                fill="#3F3F46"
-              />
-              <path
-                d="M32.5 41C32.5 41 39.5 47.2 39.5 55.2C39.5 61.6 35.8 66 31.5 66C27.2 66 24 61.8 24 55.8C24 49.5 32.5 41 32.5 41Z"
-                fill="#52525B"
-              />
-            </svg>
-
-            {/* Igniting Color Flame (sweeps bottom-to-top via clip-path) */}
-            <svg
-              viewBox="0 0 64 76"
-              className="w-full h-full absolute inset-0"
-              style={{
-                clipPath: isIgnited ? 'inset(0% 0 0 0)' : 'inset(100% 0 0 0)',
-                transition: 'clip-path 700ms cubic-bezier(0.22, 1, 0.36, 1)',
-              }}
-            >
-              <defs>
-                <linearGradient id="streakFlameGrad" x1="32" y1="70" x2="32" y2="4" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#EA580C" />
-                  <stop offset="55%" stopColor="#F59E0B" />
-                  <stop offset="100%" stopColor="#FBBF24" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M34.5 4C34.5 4 49 18.5 49 36C49 41.2 47.4 45.9 44.7 49.7C46.3 46.8 47 43.3 46.3 39.6C45.3 34.4 41.2 30.8 41.2 30.8C41.2 30.8 41.6 38.2 36.8 42.1C33.4 44.9 29.8 43.2 29.8 43.2C29.8 43.2 31.8 36.4 27.6 31.5C24.9 28.4 20.5 27.2 20.5 27.2C20.5 27.2 15 34.8 15 44C15 58.9 23.2 70 34 70C47.8 70 56 59.3 56 44.5C56 24.4 34.5 4 34.5 4Z"
-                fill="url(#streakFlameGrad)"
-              />
-              <path
-                d="M32.5 41C32.5 41 39.5 47.2 39.5 55.2C39.5 61.6 35.8 66 31.5 66C27.2 66 24 61.8 24 55.8C24 49.5 32.5 41 32.5 41Z"
-                fill="#FEF08A"
-              />
-            </svg>
-          </div>
-        </div>
-
-        {/* Odometer Counter Roll (prev -> new) */}
-        <div className="flex flex-col items-center gap-1">
-          <div className="relative h-14 w-28 overflow-hidden flex items-center justify-center">
-            <span
-              className="absolute text-5xl font-extrabold tracking-tight tabular-nums text-neutral-500 transition-all duration-400"
-              style={{
-                transform: isCounted ? 'translateY(-110%)' : 'translateY(0%)',
-                opacity: isCounted ? 0 : 1,
-                transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
-              }}
-            >
-              {prevStreak}
-            </span>
-            <span
-              className="absolute text-5xl font-extrabold tracking-tight tabular-nums text-white transition-all duration-400"
-              style={{
-                transform: isCounted ? 'translateY(0%)' : 'translateY(110%)',
-                opacity: isCounted ? 1 : 0,
-                transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
-              }}
-            >
-              {streak}
-            </span>
+            {isRevealed ? streak : prevStreak}
           </div>
 
           <div
-            className={`text-xs font-bold uppercase tracking-[0.16em] transition-colors duration-500 ${
-              isCounted ? 'text-amber-300' : 'text-neutral-500'
-            }`}
-          >
-            {pluralDays(streak)} подряд
-          </div>
-
-          <p
-            className="text-xs text-neutral-300 leading-relaxed mt-1 max-w-[260px] transition-all duration-400"
+            className="mt-1 text-xl font-extrabold tracking-tight transition-all duration-300"
             style={{
-              opacity: isCounted ? 1 : 0.45,
+              color: '#FF7B3B',
+              opacity: isRevealed ? 1 : 0,
+              transform: isRevealed ? 'translateY(0)' : 'translateY(8px)',
             }}
           >
-            {partnerName
-              ? `Вы с ${partnerName} отвечаете каждый день без пропусков.`
-              : 'Вы отвечаете каждый день без пропусков.'}
-          </p>
+            {pluralDays(streak)}
+          </div>
         </div>
 
-        {/* Sequential 7-Day Week Bar */}
-        <div className="w-full p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 grid grid-cols-7 gap-1.5">
-          {WEEK_DAYS.map((label, idx) => {
-            const isPastStreakDay = idx < todayIdx && idx >= activeStartIdx;
-            const isToday = idx === todayIdx;
-            const isLit = isPastStreakDay || (isToday && isWeekLit);
-
-            return (
-              <div key={label} className="flex flex-col items-center gap-1.5">
+        {/* 7-Day Continuous Capsule Pill Tracker */}
+        <div
+          className="w-full mt-7 p-4 rounded-2xl bg-[#131920] border border-white/8 transition-all duration-400"
+          style={{
+            opacity: isRevealed ? 1 : 0,
+            transform: isRevealed ? 'translateY(0)' : 'translateY(14px)',
+          }}
+        >
+          {/* Day Labels */}
+          <div className="grid grid-cols-7 mb-2.5">
+            {WEEK_DAYS.map((label, idx) => {
+              const isToday = idx === todayIdx;
+              return (
                 <span
-                  className={`text-[10px] font-semibold transition-colors duration-300 ${
-                    isToday && isWeekLit
-                      ? 'text-amber-300'
-                      : isToday
-                        ? 'text-neutral-300'
-                        : 'text-neutral-500'
-                  }`}
+                  key={label}
+                  className="text-xs font-bold text-center transition-colors duration-300"
+                  style={{
+                    color: isToday && isExtended ? '#FF8B1A' : isToday ? '#E5E7EB' : '#8B95A1',
+                  }}
                 >
                   {label}
                 </span>
-                <div
-                  className="w-7 h-7 rounded-full flex items-center justify-center transition-all duration-400"
-                  style={{
-                    backgroundColor: isLit ? '#F59E0B' : 'rgba(255,255,255,0.06)',
-                    border: isLit ? '1px solid #FBBF24' : '1px solid rgba(255,255,255,0.1)',
-                    transform: isToday && isWeekLit ? 'scale(1.08)' : 'scale(1)',
-                    transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
-                  }}
-                >
-                  <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="none">
-                    <path
-                      d="M3.5 8.5L6.5 11.5L12.5 5"
-                      stroke={isLit ? '#09090B' : 'transparent'}
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeDasharray="16"
-                      strokeDashoffset={isLit ? 0 : 16}
-                      style={{
-                        transition: 'stroke-dashoffset 320ms ease-out, stroke 200ms ease',
-                      }}
-                    />
-                  </svg>
+              );
+            })}
+          </div>
+
+          {/* Slots + Continuous Expanding Gradient Capsule */}
+          <div className="relative h-10 grid grid-cols-7 items-center">
+            {/* Expanding Continuous Capsule Pill */}
+            {pillCount > 0 && (
+              <div
+                className="absolute top-0 bottom-0 rounded-full border-2 border-[#FFD900] pointer-events-none"
+                style={{
+                  left: `calc(${(activeStartIdx / 7) * 100}% + 2px)`,
+                  width: `calc(${(pillCount / 7) * 100}% - 4px)`,
+                  background: 'linear-gradient(90deg, #FF8B1A 0%, #FFC800 100%)',
+                  transition: 'width 420ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+                }}
+              />
+            )}
+
+            {WEEK_DAYS.map((label, idx) => {
+              const isPastLit = idx < todayIdx && idx >= activeStartIdx;
+              const isTodayLit = idx === todayIdx && isExtended;
+              const isLit = isPastLit || isTodayLit;
+
+              return (
+                <div key={label} className="relative z-10 flex items-center justify-center">
+                  {/* Golden splash ring on Today when pill extends */}
+                  {idx === todayIdx && stage === 'extend' && (
+                    <div className="absolute w-9 h-9 rounded-full border-2 border-[#FFC800] animate-duo-splash pointer-events-none" />
+                  )}
+
+                  {isLit ? (
+                    <svg viewBox="0 0 20 20" className="w-5 h-5" fill="none">
+                      <path
+                        d="M4.5 10.5L8.2 14.2L15.5 6.5"
+                        stroke="#131920"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-[#2B343E]" />
+                  )}
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
 
+        {/* Subtitle */}
+        <p
+          className="mt-5 text-sm text-neutral-300 leading-relaxed max-w-[260px] transition-all duration-400"
+          style={{
+            opacity: isRevealed ? 1 : 0,
+            transform: isRevealed ? 'translateY(0)' : 'translateY(10px)',
+          }}
+        >
+          {partnerName
+            ? `Отличная серия с ${partnerName}! Заходите каждый день, чтобы не потерять огонёк.`
+            : 'Отличная серия! Заходите каждый день, чтобы не потерять огонёк.'}
+        </p>
+      </div>
+
+      {/* Bottom CTA */}
+      <div
+        className="w-full max-w-sm transition-all duration-300"
+        style={{
+          opacity: isRevealed ? 1 : 0,
+          transform: isRevealed ? 'translateY(0)' : 'translateY(12px)',
+        }}
+      >
         <button
           onClick={onClose}
-          className="w-full apple-btn-primary py-3 text-sm font-semibold"
+          className="w-full py-3.5 rounded-2xl bg-[#FF9600] hover:bg-[#FFA41F] active:scale-[0.99] text-[#0A0E12] font-extrabold text-sm tracking-wide uppercase shadow-lg transition-all"
         >
           Продолжить
         </button>
