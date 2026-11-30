@@ -38,15 +38,15 @@ const BALL_OUTER: PathNums = [
   58, 56, 59, 56, 60, 56,
 ];
 
-// 3. Sweeping Curved Tail during Droplet Launch
-const TAIL_OUTER: PathNums = [
-  74, 42,
-  92, 62, 92, 94, 72, 116,
-  64, 124, 52, 126, 46, 120,
-  40, 112, 46, 92, 56, 76,
-  62, 66, 64, 56, 60, 48,
-  62, 44, 66, 42, 69, 42,
-  71, 42, 73, 42, 74, 42,
+// 3. Clean Symmetrical Rising Droplet Rocket ("Капелька" high up, wraps inner core cleanly)
+const ROCKET_OUTER: PathNums = [
+  60, 2,
+  78, 26, 86, 46, 86, 60,
+  86, 76, 75, 86, 60, 86,
+  45, 86, 34, 76, 34, 60,
+  34, 46, 42, 26, 51, 14,
+  54, 10, 57, 6, 59, 3,
+  59, 3, 60, 2, 60, 2,
 ];
 
 // Inner Coral-Orange Flame (same 38-number topology)
@@ -70,15 +70,15 @@ const BALL_INNER: PathNums = [
   59, 74, 60, 74, 60, 74,
 ];
 
-// High-flying Fiery Droplet ("Капелька" at top of arc)
-const DROPLET_INNER: PathNums = [
-  60, 4,
-  74, 24, 82, 40, 82, 54,
-  82, 68, 72, 76, 60, 76,
-  48, 76, 38, 68, 38, 54,
-  38, 40, 46, 24, 60, 4,
-  60, 4, 60, 4, 60, 4,
-  60, 4, 60, 4, 60, 4,
+// Inner Fiery Core inside Rising Droplet ("Капелька")
+const ROCKET_INNER: PathNums = [
+  60, 14,
+  72, 32, 78, 46, 78, 58,
+  78, 70, 70, 78, 60, 78,
+  50, 78, 42, 70, 42, 58,
+  42, 46, 48, 32, 54, 23,
+  56, 20, 58, 17, 59, 15,
+  59, 15, 60, 14, 60, 14,
 ];
 
 function lerp(a: number, b: number, t: number): number {
@@ -136,6 +136,7 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
   const haloRef = useRef<HTMLDivElement | null>(null);
   const shadowRef = useRef<HTMLDivElement | null>(null);
   const sparksRef = useRef<SVGSVGElement | null>(null);
+  const swooshRef = useRef<SVGPathElement | null>(null);
 
   useEffect(() => {
     if (!isOpen || streak < 1) return;
@@ -163,62 +164,62 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
       let shadowScale = 1;
       let sparksOpacity = 0;
       let sparksY = 0;
+      let swooshOpacity = 0;
 
-      if (u < 0.22) {
-        // 0.00 - 0.58s: Dormant grey flame
+      if (u < 0.20) {
+        // 0.00 - 0.53s: Dormant grey flame
         outerD = lerpPath(FLAME_OUTER, FLAME_OUTER, 0);
         innerD = lerpPath(FLAME_INNER, FLAME_INNER, 0);
-      } else if (u < 0.44) {
-        // 0.58 - 1.16s: Smooth morph into glowing golden-orange BALL ("Шарик")
+      } else if (u < 0.42) {
+        // 0.53 - 1.11s: Smooth morph into glowing golden-orange BALL ("Шарик")
         if (!firedBallHaptic) {
           firedBallHaptic = true;
           tg.haptic.impact('light');
         }
-        const t = easeInOutCubic((u - 0.22) / 0.22);
+        const t = easeInOutCubic((u - 0.20) / 0.22);
         outerD = lerpPath(FLAME_OUTER, BALL_OUTER, t);
         innerD = lerpPath(FLAME_INNER, BALL_INNER, t);
         outerFill = lerpRgb([75, 89, 99], [255, 200, 0], t);
         innerFill = lerpRgb([55, 70, 79], [255, 75, 75], t);
         haloOpacity = t * 0.45;
         shadowScale = lerp(1, 0.85, t);
-      } else if (u < 0.74) {
-        // 1.16 - 1.96s: Ball launches into rising DROPLET ("Капелька") + curved golden tail
+      } else if (u < 0.70) {
+        // 1.11 - 1.85s: Ball stretches upward into clean DROPLET ROCKET ("Капелька")
         if (!firedDropHaptic) {
           firedDropHaptic = true;
           tg.haptic.impact('medium');
         }
-        const local = (u - 0.44) / 0.30;
-        const arc = Math.sin(local * Math.PI); // 0 -> 1 (peak) -> 0
-        outerD = lerpPath(BALL_OUTER, TAIL_OUTER, arc);
-        innerD = lerpPath(BALL_INNER, DROPLET_INNER, arc);
+        const t = easeInOutCubic((u - 0.42) / 0.28);
+        outerD = lerpPath(BALL_OUTER, ROCKET_OUTER, t);
+        innerD = lerpPath(BALL_INNER, ROCKET_INNER, t);
         outerFill = 'rgb(255, 200, 0)';
-        innerFill = 'rgb(255, 92, 40)';
-        coreOpacity = arc * 0.95;
-        coreScale = 0.7;
-        coreY = -42 * arc;
-        haloOpacity = 0.45 + arc * 0.2;
-        shadowScale = lerp(0.85, 0.45, arc);
+        innerFill = 'rgb(255, 88, 42)';
+        coreOpacity = t * 0.95;
+        coreScale = lerp(0.5, 0.72, t);
+        coreY = -44 * t;
+        haloOpacity = 0.45 + t * 0.2;
+        shadowScale = lerp(0.85, 0.48, t);
+        swooshOpacity = Math.sin(t * Math.PI) * 0.85;
       } else {
-        // 1.96 - 2.65s: Droplet blooms into full 3-layer Duolingo Flame
+        // 1.85 - 2.65s: Continuous forward bloom from Droplet Rocket -> Full 3-Layer Flame
         if (!firedLandHaptic) {
           firedLandHaptic = true;
           tg.haptic.impact('heavy');
           setPhase('landed');
         }
-        const t = easeOutBack(Math.min(1, (u - 0.74) / 0.26));
-        const clamped = Math.max(0, Math.min(1.12, t));
-        outerD = lerpPath(BALL_OUTER, FLAME_OUTER, clamped);
-        innerD = lerpPath(BALL_INNER, FLAME_INNER, clamped);
+        const raw = Math.min(1, (u - 0.70) / 0.30);
+        const t = Math.max(0, Math.min(1.08, easeOutBack(raw)));
+        outerD = lerpPath(ROCKET_OUTER, FLAME_OUTER, t);
+        innerD = lerpPath(ROCKET_INNER, FLAME_INNER, t);
         outerFill = 'rgb(255, 200, 0)';
         innerFill = 'url(#duoInnerGradMorph)';
-        coreOpacity = Math.min(1, (u - 0.74) / 0.16);
-        coreScale = lerp(0.6, 1, Math.min(1, t));
-        coreY = 0;
-        haloOpacity = lerp(0.65, 1, Math.min(1, (u - 0.74) / 0.26));
-        shadowScale = 1;
-        const sProg = Math.min(1, (u - 0.74) / 0.26);
-        sparksOpacity = Math.sin(sProg * Math.PI);
-        sparksY = -22 * sProg;
+        coreOpacity = 1;
+        coreScale = lerp(0.72, 1, Math.min(1, t));
+        coreY = lerp(-44, 0, Math.min(1, t));
+        haloOpacity = lerp(0.65, 1, raw);
+        shadowScale = lerp(0.48, 1, Math.min(1, t));
+        sparksOpacity = Math.sin(raw * Math.PI);
+        sparksY = -22 * raw;
       }
 
       if (outerPathRef.current) {
@@ -236,6 +237,7 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
           `translate(60, ${102 + coreY}) scale(${coreScale}) translate(-60, -102)`
         );
       }
+      if (swooshRef.current) swooshRef.current.setAttribute('opacity', String(swooshOpacity));
       if (haloRef.current) haloRef.current.style.opacity = String(haloOpacity);
       if (shadowRef.current) shadowRef.current.style.transform = `scaleX(${shadowScale})`;
       if (sparksRef.current) {
@@ -331,6 +333,12 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
                 <stop offset="100%" stopColor="#FF9600" />
               </linearGradient>
             </defs>
+            <path
+              ref={swooshRef}
+              d="M72 68C84 86 78 112 58 124C66 106 67 88 59 72Z"
+              fill="#FFC800"
+              opacity="0"
+            />
             <path ref={outerPathRef} fill="rgb(75, 89, 99)" />
             <path ref={innerPathRef} fill="rgb(55, 70, 79)" />
             <path
