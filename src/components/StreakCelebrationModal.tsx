@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { tg } from '../utils/telegram.js';
@@ -12,7 +12,103 @@ interface StreakCelebrationModalProps {
 
 const WEEK_DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
-type DuoStage = 'dormant' | 'ball' | 'droplet' | 'flame' | 'extended' | 'settled';
+// 6-segment closed cubic bezier path topology:
+// [M_x, M_y,  c1x1, c1y1, c1x2, c1y2, p1x, p1y,  ... x6] -> 2 + 6*6 = 38 numbers
+type PathNums = number[];
+
+// 1. Chubby Duolingo Flame (120x140 viewBox)
+const FLAME_OUTER: PathNums = [
+  64, 12,
+  79, 26, 98, 48, 98, 80,
+  98, 108, 82, 128, 60, 128,
+  36, 128, 22, 108, 22, 80,
+  22, 60, 31, 45, 38, 39,
+  40, 48, 45, 53, 51, 50,
+  47, 36, 54, 21, 64, 12,
+];
+
+// 2. Squashed Golden Ember Ball ("Шарик" — wide & low over shadow)
+const BALL_OUTER: PathNums = [
+  60, 56,
+  88, 56, 106, 68, 106, 92,
+  106, 114, 88, 128, 60, 128,
+  32, 128, 14, 114, 14, 92,
+  14, 68, 32, 56, 46, 56,
+  50, 56, 54, 56, 57, 56,
+  58, 56, 59, 56, 60, 56,
+];
+
+// 3. Sweeping Curved Tail during Droplet Launch
+const TAIL_OUTER: PathNums = [
+  74, 42,
+  92, 62, 92, 94, 72, 116,
+  64, 124, 52, 126, 46, 120,
+  40, 112, 46, 92, 56, 76,
+  62, 66, 64, 56, 60, 48,
+  62, 44, 66, 42, 69, 42,
+  71, 42, 73, 42, 74, 42,
+];
+
+// Inner Coral-Orange Flame (same 38-number topology)
+const FLAME_INNER: PathNums = [
+  62, 38,
+  74, 50, 86, 66, 86, 87,
+  86, 108, 75, 122, 60, 122,
+  43, 122, 34, 108, 34, 87,
+  34, 74, 40, 64, 45, 59,
+  46, 65, 50, 69, 55, 67,
+  52, 56, 56, 45, 62, 38,
+];
+
+const BALL_INNER: PathNums = [
+  60, 74,
+  76, 74, 84, 84, 84, 98,
+  84, 112, 74, 120, 60, 120,
+  46, 120, 36, 112, 36, 98,
+  36, 84, 44, 74, 52, 74,
+  55, 74, 57, 74, 58, 74,
+  59, 74, 60, 74, 60, 74,
+];
+
+// High-flying Fiery Droplet ("Капелька" at top of arc)
+const DROPLET_INNER: PathNums = [
+  60, 4,
+  74, 24, 82, 40, 82, 54,
+  82, 68, 72, 76, 60, 76,
+  48, 76, 38, 68, 38, 54,
+  38, 40, 46, 24, 60, 4,
+  60, 4, 60, 4, 60, 4,
+  60, 4, 60, 4, 60, 4,
+];
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function easeOutBack(t: number): number {
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}
+
+function lerpPath(p1: PathNums, p2: PathNums, t: number): string {
+  const n = new Array<number>(p1.length);
+  for (let i = 0; i < p1.length; i++) {
+    n[i] = Math.round((p1[i] + (p2[i] - p1[i]) * t) * 10) / 10;
+  }
+  return `M${n[0]} ${n[1]} C${n[2]} ${n[3]} ${n[4]} ${n[5]} ${n[6]} ${n[7]} C${n[8]} ${n[9]} ${n[10]} ${n[11]} ${n[12]} ${n[13]} C${n[14]} ${n[15]} ${n[16]} ${n[17]} ${n[18]} ${n[19]} C${n[20]} ${n[21]} ${n[22]} ${n[23]} ${n[24]} ${n[25]} C${n[26]} ${n[27]} ${n[28]} ${n[29]} ${n[30]} ${n[31]} C${n[32]} ${n[33]} ${n[34]} ${n[35]} ${n[36]} ${n[37]} Z`;
+}
+
+function lerpRgb(c1: [number, number, number], c2: [number, number, number], t: number): string {
+  const r = Math.round(lerp(c1[0], c2[0], t));
+  const g = Math.round(lerp(c1[1], c2[1], t));
+  const b = Math.round(lerp(c1[2], c2[2], t));
+  return `rgb(${r}, ${g}, ${b})`;
+}
 
 function getMoscowDayIndex(): number {
   const msk = new Date(Date.now() + 3 * 3600 * 1000);
@@ -33,55 +129,143 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
   streak,
   partnerName,
 }) => {
-  const [stage, setStage] = useState<DuoStage>('dormant');
+  const [phase, setPhase] = useState<'morphing' | 'landed' | 'extended'>('morphing');
+  const outerPathRef = useRef<SVGPathElement | null>(null);
+  const innerPathRef = useRef<SVGPathElement | null>(null);
+  const corePathRef = useRef<SVGPathElement | null>(null);
+  const haloRef = useRef<HTMLDivElement | null>(null);
+  const shadowRef = useRef<HTMLDivElement | null>(null);
+  const sparksRef = useRef<SVGSVGElement | null>(null);
 
   useEffect(() => {
     if (!isOpen || streak < 1) return;
 
-    setStage('dormant');
+    setPhase('morphing');
+    let rafId = 0;
+    const totalMorphMs = 2650; // 2.65s morph (dormant -> ball -> droplet -> flame) + 1.4s pill extend = ~4.1s
+    const startTime = performance.now();
+    let firedBallHaptic = false;
+    let firedDropHaptic = false;
+    let firedLandHaptic = false;
 
-    // ~4.1s rich Duolingo sequence: Dormant (0.65s) -> Ball (0.6s) -> Droplet Leap (0.8s) -> Flame Land (0.9s) -> Pill Extend
-    const tBall = window.setTimeout(() => {
-      setStage('ball');
-      tg.haptic.impact('light');
-    }, 650);
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      const u = Math.min(1, elapsed / totalMorphMs);
 
-    const tDroplet = window.setTimeout(() => {
-      setStage('droplet');
-      tg.haptic.impact('medium');
-    }, 1250);
+      let outerD = '';
+      let innerD = '';
+      let outerFill = 'rgb(75, 89, 99)';
+      let innerFill = 'rgb(55, 70, 79)';
+      let coreOpacity = 0;
+      let coreScale = 0.5;
+      let coreY = 0;
+      let haloOpacity = 0;
+      let shadowScale = 1;
+      let sparksOpacity = 0;
+      let sparksY = 0;
 
-    const tFlame = window.setTimeout(() => {
-      setStage('flame');
-      tg.haptic.impact('heavy');
-    }, 2050);
+      if (u < 0.22) {
+        // 0.00 - 0.58s: Dormant grey flame
+        outerD = lerpPath(FLAME_OUTER, FLAME_OUTER, 0);
+        innerD = lerpPath(FLAME_INNER, FLAME_INNER, 0);
+      } else if (u < 0.44) {
+        // 0.58 - 1.16s: Smooth morph into glowing golden-orange BALL ("Шарик")
+        if (!firedBallHaptic) {
+          firedBallHaptic = true;
+          tg.haptic.impact('light');
+        }
+        const t = easeInOutCubic((u - 0.22) / 0.22);
+        outerD = lerpPath(FLAME_OUTER, BALL_OUTER, t);
+        innerD = lerpPath(FLAME_INNER, BALL_INNER, t);
+        outerFill = lerpRgb([75, 89, 99], [255, 200, 0], t);
+        innerFill = lerpRgb([55, 70, 79], [255, 75, 75], t);
+        haloOpacity = t * 0.45;
+        shadowScale = lerp(1, 0.85, t);
+      } else if (u < 0.74) {
+        // 1.16 - 1.96s: Ball launches into rising DROPLET ("Капелька") + curved golden tail
+        if (!firedDropHaptic) {
+          firedDropHaptic = true;
+          tg.haptic.impact('medium');
+        }
+        const local = (u - 0.44) / 0.30;
+        const arc = Math.sin(local * Math.PI); // 0 -> 1 (peak) -> 0
+        outerD = lerpPath(BALL_OUTER, TAIL_OUTER, arc);
+        innerD = lerpPath(BALL_INNER, DROPLET_INNER, arc);
+        outerFill = 'rgb(255, 200, 0)';
+        innerFill = 'rgb(255, 92, 40)';
+        coreOpacity = arc * 0.95;
+        coreScale = 0.7;
+        coreY = -42 * arc;
+        haloOpacity = 0.45 + arc * 0.2;
+        shadowScale = lerp(0.85, 0.45, arc);
+      } else {
+        // 1.96 - 2.65s: Droplet blooms into full 3-layer Duolingo Flame
+        if (!firedLandHaptic) {
+          firedLandHaptic = true;
+          tg.haptic.impact('heavy');
+          setPhase('landed');
+        }
+        const t = easeOutBack(Math.min(1, (u - 0.74) / 0.26));
+        const clamped = Math.max(0, Math.min(1.12, t));
+        outerD = lerpPath(BALL_OUTER, FLAME_OUTER, clamped);
+        innerD = lerpPath(BALL_INNER, FLAME_INNER, clamped);
+        outerFill = 'rgb(255, 200, 0)';
+        innerFill = 'url(#duoInnerGradMorph)';
+        coreOpacity = Math.min(1, (u - 0.74) / 0.16);
+        coreScale = lerp(0.6, 1, Math.min(1, t));
+        coreY = 0;
+        haloOpacity = lerp(0.65, 1, Math.min(1, (u - 0.74) / 0.26));
+        shadowScale = 1;
+        const sProg = Math.min(1, (u - 0.74) / 0.26);
+        sparksOpacity = Math.sin(sProg * Math.PI);
+        sparksY = -22 * sProg;
+      }
+
+      if (outerPathRef.current) {
+        outerPathRef.current.setAttribute('d', outerD);
+        outerPathRef.current.setAttribute('fill', outerFill);
+      }
+      if (innerPathRef.current) {
+        innerPathRef.current.setAttribute('d', innerD);
+        innerPathRef.current.setAttribute('fill', innerFill);
+      }
+      if (corePathRef.current) {
+        corePathRef.current.setAttribute('opacity', String(coreOpacity));
+        corePathRef.current.setAttribute(
+          'transform',
+          `translate(60, ${102 + coreY}) scale(${coreScale}) translate(-60, -102)`
+        );
+      }
+      if (haloRef.current) haloRef.current.style.opacity = String(haloOpacity);
+      if (shadowRef.current) shadowRef.current.style.transform = `scaleX(${shadowScale})`;
+      if (sparksRef.current) {
+        sparksRef.current.style.opacity = String(sparksOpacity);
+        sparksRef.current.style.transform = `translateY(${sparksY}px)`;
+      }
+
+      if (u < 1) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
 
     const tExtend = window.setTimeout(() => {
-      setStage('extended');
+      setPhase('extended');
       tg.haptic.notification('success');
-    }, 2950);
-
-    const tSettled = window.setTimeout(() => {
-      setStage('settled');
-    }, 3950);
+    }, 2850);
 
     return () => {
-      window.clearTimeout(tBall);
-      window.clearTimeout(tDroplet);
-      window.clearTimeout(tFlame);
+      cancelAnimationFrame(rafId);
       window.clearTimeout(tExtend);
-      window.clearTimeout(tSettled);
     };
   }, [isOpen, streak]);
 
   if (!isOpen || streak < 1) return null;
 
   const prevStreak = Math.max(0, streak - 1);
-  const isDormant = stage === 'dormant';
-  const isBall = stage === 'ball';
-  const isDroplet = stage === 'droplet';
-  const isFlame = stage === 'flame' || stage === 'extended' || stage === 'settled';
-  const isExtended = stage === 'extended' || stage === 'settled';
+  const isLanded = phase === 'landed' || phase === 'extended';
+  const isExtended = phase === 'extended';
 
   const todayIdx = getMoscowDayIndex();
   const activeStartIdx = Math.max(0, todayIdx - (streak - 1));
@@ -110,176 +294,71 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
 
       {/* Center Stage */}
       <div className="w-full max-w-sm flex flex-col items-center text-center">
-        {/* Morphing Stage: Grey Flame -> Glowing Ball -> Rising Droplet + Tail -> Full Flame */}
+        {/* Continuous 60fps SVG Morphing Flame */}
         <div className="relative w-44 h-48 flex items-center justify-center">
-          {/* Warm Glow Halo behind Flame */}
           <div
-            className="absolute w-36 h-36 rounded-full pointer-events-none transition-all duration-700"
+            ref={haloRef}
+            className="absolute w-36 h-36 rounded-full pointer-events-none"
             style={{
               background: 'radial-gradient(circle, rgba(255,150,0,0.32) 0%, rgba(255,75,75,0.08) 48%, transparent 72%)',
-              opacity: isFlame ? 1 : isBall || isDroplet ? 0.45 : 0,
-              transform: isBall ? 'scale(0.65)' : 'scale(1)',
+              opacity: 0,
             }}
           />
 
-          {/* Floor shadow */}
           <div
-            className="absolute bottom-3 w-22 h-4 rounded-full bg-black/55 transition-transform duration-500"
-            style={{
-              transform: isBall ? 'scaleX(0.75)' : isDroplet ? 'scaleX(0.45)' : 'scaleX(1)',
-            }}
+            ref={shadowRef}
+            className="absolute bottom-3 w-20 h-4 rounded-full bg-black/55"
           />
 
-          {/* Curved Golden Flame Tail during Droplet Launch */}
-          {isDroplet && (
-            <svg viewBox="0 0 120 140" className="absolute w-32 h-36 pointer-events-none animate-duo-tail">
-              <path
-                d="M72 48C86 72 82 104 60 122C68 98 68 74 56 54C62 50 67 48 72 48Z"
-                fill="#FFC800"
-              />
-              <path
-                d="M44 64C40 82 44 102 52 114C46 98 46 80 50 66Z"
-                fill="#FF9600"
-                opacity="0.8"
-              />
-            </svg>
-          )}
-
-          {/* Soft Embers after Flame Bloom */}
-          {stage === 'flame' && (
-            <div className="absolute inset-0 pointer-events-none">
-              <span className="absolute left-[34%] top-[24%] w-2 h-2 rounded-full bg-[#FFC800] animate-duo-ember" />
-              <span
-                className="absolute left-[64%] top-[20%] w-2 h-2 rounded-full bg-[#FF4B4B] animate-duo-ember"
-                style={{ animationDelay: '120ms' }}
-              />
-              <span
-                className="absolute left-[49%] top-[12%] w-2.5 h-2.5 rounded-full bg-[#FFC800] animate-duo-ember"
-                style={{ animationDelay: '220ms' }}
-              />
-            </div>
-          )}
-
-          {/* 1. Dormant Grey Flame (0 - 650ms) */}
-          <div
-            className="absolute w-28 h-32 transition-all duration-400"
-            style={{
-              opacity: isDormant ? 1 : 0,
-              transform: isDormant ? 'scale(1)' : 'scale(0.55) translateY(14px)',
-              transitionTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)',
-            }}
+          {/* Curved Flame Sparks */}
+          <svg
+            ref={sparksRef}
+            viewBox="0 0 160 160"
+            className="absolute -top-4 w-40 h-40 pointer-events-none"
+            style={{ opacity: 0 }}
           >
-            <svg viewBox="0 0 120 140" className="w-full h-full">
-              <path
-                d="M64 10C78 24 98 48 98 80C98 110 81 128 60 128C37 128 22 109 22 81C22 61 32 45 38 39C40 48 45 53 51 50C47 36 54 20 64 10Z"
-                fill="#4B5963"
-              />
-              <path
-                d="M60 72C68 79 77 90 77 104C77 115 69 123 59 123C49 123 42 115 42 105C42 92 52 80 60 72Z"
-                fill="#37464F"
-              />
-            </svg>
-          </div>
+            <circle cx="38" cy="52" r="3.5" fill="#FFC800" />
+            <circle cx="80" cy="24" r="4" fill="#FFC800" />
+            <circle cx="122" cy="50" r="3.5" fill="#FFC800" />
+            <rect x="52" y="30" width="7" height="7" rx="2" fill="#FF4B4B" transform="rotate(24 55 33)" />
+            <rect x="102" y="28" width="7" height="7" rx="2" fill="#FF4B4B" transform="rotate(-18 105 31)" />
+          </svg>
 
-          {/* 2. Glowing Ember Ball -> Rising Fiery Droplet (650ms - 2050ms) */}
-          <div
-            className="absolute flex items-center justify-center transition-all"
-            style={{
-              opacity: isBall || isDroplet ? 1 : 0,
-              transform: isBall
-                ? 'translateY(18px) scale(1)'
-                : isDroplet
-                  ? 'translateY(-72px) scale(0.92)'
-                  : isFlame
-                    ? 'translateY(0px) scale(1.2)'
-                    : 'translateY(18px) scale(0.4)',
-              transitionDuration: isDroplet ? '720ms' : '420ms',
-              transitionTimingFunction: isDroplet
-                ? 'cubic-bezier(0.16, 1, 0.3, 1)'
-                : 'cubic-bezier(0.34, 1.56, 0.64, 1)',
-            }}
-          >
-            {isDroplet ? (
-              /* Rising Fiery Droplet ("Капелька") */
-              <svg viewBox="0 0 64 80" className="w-14 h-16">
-                <defs>
-                  <linearGradient id="dropletGrad" x1="32" y1="6" x2="32" y2="74" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#FF4B4B" />
-                    <stop offset="65%" stopColor="#FF9600" />
-                    <stop offset="100%" stopColor="#FFC800" />
-                  </linearGradient>
-                </defs>
-                <path
-                  d="M32 6C32 6 56 34 56 50C56 64 45 74 32 74C19 74 8 64 8 50C8 34 32 6 32 6Z"
-                  fill="url(#dropletGrad)"
-                />
-                <path
-                  d="M32 34C32 34 43 46 43 54C43 60 38 65 32 65C26 65 21 60 21 54C21 46 32 34 32 34Z"
-                  fill="#FFFFFF"
-                />
-              </svg>
-            ) : (
-              /* Glowing Charge Ball ("Шарик") */
-              <div
-                className="w-16 h-16 rounded-full flex items-center justify-center shadow-[0_0_28px_rgba(255,150,0,0.65)]"
-                style={{
-                  background: 'radial-gradient(circle at 35% 35%, #FFF4B8 0%, #FFC800 35%, #FF6B00 80%, #FF4B4B 100%)',
-                }}
-              >
-                <div className="w-6 h-6 rounded-full bg-white/90 blur-[1px]" />
-              </div>
-            )}
-          </div>
-
-          {/* 3. Full 3-Layer Duolingo Flame Bloom (2050ms+) */}
-          <div
-            className="absolute w-32 h-36 transition-all duration-500"
-            style={{
-              opacity: isFlame ? 1 : 0,
-              transform: isFlame ? 'scale(1) translateY(0)' : 'scale(0.45) translateY(-30px)',
-              transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
-            }}
-          >
-            <svg viewBox="0 0 120 140" className={`w-full h-full ${isFlame ? 'animate-duo-lick' : ''}`}>
-              <defs>
-                <linearGradient id="duoInnerGrad4" x1="60" y1="36" x2="60" y2="122" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#FF4B4B" />
-                  <stop offset="100%" stopColor="#FF9600" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M64 10C78 24 98 48 98 80C98 110 81 128 60 128C37 128 22 109 22 81C22 61 32 45 38 39C40 48 45 53 51 50C47 36 54 20 64 10Z"
-                fill="#FFC800"
-              />
-              <path
-                d="M62 36C74 49 87 65 87 86C87 108 75 122 60 122C43 122 33 108 33 87C33 74 40 63 45 58C46 64 50 68 55 66C52 55 56 44 62 36Z"
-                fill="url(#duoInnerGrad4)"
-              />
-              <path
-                d="M60 77C66 83 73 92 73 103C73 113 67 119 59 119C51 119 46 113 46 104C46 93 54 83 60 77Z"
-                fill="#FFFFFF"
-              />
-            </svg>
-          </div>
+          <svg viewBox="0 0 120 140" className={`w-32 h-36 overflow-visible ${isLanded ? 'animate-duo-lick' : ''}`}>
+            <defs>
+              <linearGradient id="duoInnerGradMorph" x1="60" y1="36" x2="60" y2="122" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#FF4B4B" />
+                <stop offset="100%" stopColor="#FF9600" />
+              </linearGradient>
+            </defs>
+            <path ref={outerPathRef} fill="rgb(75, 89, 99)" />
+            <path ref={innerPathRef} fill="rgb(55, 70, 79)" />
+            <path
+              ref={corePathRef}
+              d="M60 77C66 83 73 92 73 103C73 113 67 119 59 119C51 119 46 113 46 104C46 93 54 83 60 77Z"
+              fill="#FFFFFF"
+              opacity="0"
+            />
+          </svg>
         </div>
 
         {/* Big Counter */}
         <div className="mt-1 flex flex-col items-center">
           <div
-            key={isFlame ? 'lit' : 'dim'}
+            key={isLanded ? 'lit' : 'dim'}
             className={`text-[72px] leading-none font-black tracking-tight tabular-nums ${
-              isFlame ? 'text-[#FF9600] animate-duo-num-pop' : 'text-[#37464F]'
+              isLanded ? 'text-[#FF9600] animate-duo-num-pop' : 'text-[#37464F]'
             }`}
           >
-            {isFlame ? streak : prevStreak}
+            {isLanded ? streak : prevStreak}
           </div>
 
           <div
             className="mt-1.5 text-xl font-extrabold tracking-tight transition-all duration-400"
             style={{
               color: '#FF7B3B',
-              opacity: isFlame ? 1 : 0,
-              transform: isFlame ? 'translateY(0)' : 'translateY(8px)',
+              opacity: isLanded ? 1 : 0,
+              transform: isLanded ? 'translateY(0)' : 'translateY(8px)',
             }}
           >
             {pluralDays(streak)}
@@ -290,8 +369,8 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
         <div
           className="mt-7 flex flex-col items-center transition-all duration-400"
           style={{
-            opacity: isFlame ? 1 : 0,
-            transform: isFlame ? 'translateY(0)' : 'translateY(14px)',
+            opacity: isLanded ? 1 : 0,
+            transform: isLanded ? 'translateY(0)' : 'translateY(14px)',
           }}
         >
           <div style={{ width: `${7 * colW}px` }}>
@@ -332,7 +411,7 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
 
                 return (
                   <div key={label} className="relative z-10 flex items-center justify-center">
-                    {idx === todayIdx && stage === 'extended' && (
+                    {idx === todayIdx && isExtended && (
                       <div className="absolute w-8 h-8 rounded-full border-2 border-[#FFC800] animate-duo-splash pointer-events-none" />
                     )}
                     {isLit ? (
@@ -359,8 +438,8 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
         <p
           className="mt-6 text-sm text-neutral-300 leading-relaxed max-w-[260px] transition-all duration-400"
           style={{
-            opacity: isFlame ? 1 : 0,
-            transform: isFlame ? 'translateY(0)' : 'translateY(10px)',
+            opacity: isLanded ? 1 : 0,
+            transform: isLanded ? 'translateY(0)' : 'translateY(10px)',
           }}
         >
           {partnerName
@@ -373,8 +452,8 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
       <div
         className="w-full max-w-sm transition-all duration-400"
         style={{
-          opacity: isFlame ? 1 : 0,
-          transform: isFlame ? 'translateY(0)' : 'translateY(12px)',
+          opacity: isLanded ? 1 : 0,
+          transform: isLanded ? 'translateY(0)' : 'translateY(12px)',
         }}
       >
         <button
