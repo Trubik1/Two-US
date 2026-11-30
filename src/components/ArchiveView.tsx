@@ -13,10 +13,13 @@ interface ArchiveViewProps {
 
 let archiveCache: Record<string, ArchiveItem[]> = {};
 
+const PAGE_SIZE = 16;
+
 export const ArchiveView: React.FC<ArchiveViewProps> = ({ user, partner, refreshKey }) => {
   const cacheKey = `${user.id}_default`;
   const initialData = archiveCache[cacheKey] || [];
   const [items, setItems] = useState<ArchiveItem[]>(initialData);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [isLoading, setIsLoading] = useState(initialData.length === 0);
   const [search, setSearch] = useState('');
   const [selectedPack, setSelectedPack] = useState('all');
@@ -50,6 +53,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({ user, partner, refresh
     }
 
     const timer = setTimeout(() => {
+      setVisibleCount(PAGE_SIZE);
       fetchArchive(search, selectedPack);
     }, 200);
     return () => clearTimeout(timer);
@@ -140,49 +144,67 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({ user, partner, refresh
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3">
-          {items.map((item) => {
-            const isExactMatch = Boolean(
-              item.my_answer &&
-                item.partner_answer &&
-                !item.my_answer.startsWith('🔒 [') &&
-                item.my_answer.trim().length > 0 &&
-                item.my_answer.trim().toLowerCase() === item.partner_answer.trim().toLowerCase()
-            );
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            {items.slice(0, visibleCount).map((item) => {
+              const isExactMatch = Boolean(
+                item.my_answer &&
+                  item.partner_answer &&
+                  !item.my_answer.startsWith('🔒 [') &&
+                  item.my_answer.trim().length > 0 &&
+                  item.my_answer.trim().toLowerCase() === item.partner_answer.trim().toLowerCase()
+              );
 
-            return (
-              <button
-                key={item.question_id}
-                onClick={() => setSelectedItem(item)}
-                className="aspect-square liquid-glass p-4 flex flex-col justify-between text-left hover:border-white/25 active:scale-[0.98] transition-all"
-              >
-                <div className="flex items-center justify-between gap-1 w-full">
-                  <span className="text-[10px] font-medium text-neutral-400 truncate">
-                    {item.pack_title}
-                  </span>
-                  {isExactMatch && <span className="text-xs shrink-0">💞</span>}
-                </div>
+              return (
+                <button
+                  key={item.question_id}
+                  onClick={() => setSelectedItem(item)}
+                  className="aspect-square liquid-glass p-4 flex flex-col justify-between text-left hover:border-white/25 active:scale-[0.98] transition-all"
+                >
+                  <div className="flex items-center justify-between gap-1 w-full">
+                    <span className="text-[10px] font-medium text-neutral-400 truncate">
+                      {item.pack_title}
+                    </span>
+                    {isExactMatch && <span className="text-xs shrink-0">💞</span>}
+                  </div>
 
-                <h4 className="font-semibold text-xs sm:text-[13px] text-white leading-snug line-clamp-4 my-auto py-1">
-                  {item.question_text}
-                </h4>
+                  <h4 className="font-semibold text-xs sm:text-[13px] text-white leading-snug line-clamp-4 my-auto py-1">
+                    {item.question_text}
+                  </h4>
 
-                <div className="flex items-center justify-between w-full text-[10px] text-neutral-400 pt-2 border-t border-white/8">
-                  <span className="flex items-center gap-1">
-                    <Calendar className="w-2.5 h-2.5" strokeWidth={1.5} />
-                    {formatDate(item)}
-                  </span>
-                  <span className="text-neutral-300 font-medium">Открыть →</span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                  <div className="flex items-center justify-between w-full text-[10px] text-neutral-400 pt-2 border-t border-white/8">
+                    <span className="flex items-center gap-1">
+                      <Calendar className="w-2.5 h-2.5" strokeWidth={1.5} />
+                      {formatDate(item)}
+                    </span>
+                    <span className="text-neutral-300 font-medium">Открыть →</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {items.length > visibleCount && (
+            <button
+              onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+              className="w-full py-3 rounded-2xl bg-white/[0.06] hover:bg-white/[0.10] border border-white/12 text-xs font-semibold text-neutral-200 transition-colors"
+            >
+              Показать ещё ({items.length - visibleCount})
+            </button>
+          )}
+        </>
       )}
 
       {/* Detail Modal for Selected Square (Portaled to body to avoid parent transform offset) */}
       {selectedItem && createPortal(
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Детали вопроса"
+          tabIndex={-1}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setSelectedItem(null);
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl animate-fadeIn"
           onClick={() => setSelectedItem(null)}
         >
@@ -192,6 +214,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({ user, partner, refresh
           >
             <button
               onClick={() => setSelectedItem(null)}
+              aria-label="Закрыть"
               className="absolute right-4 top-4 p-2 rounded-full text-neutral-400 hover:text-white hover:bg-white/10 transition-colors"
             >
               <X className="w-4 h-4" strokeWidth={1.5} />

@@ -567,6 +567,21 @@ export const api = {
     return { ok: false, error: 'Не удалось обновить настройки уведомлений' };
   },
 
+  async deleteAccount(userId: number): Promise<{ ok: boolean; deleted?: boolean; error?: string }> {
+    try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('auth', { action: 'delete_account', userId });
+      }
+      const res = await fetch(`${API_BASE}/auth/delete-account`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId }),
+      });
+      if (res.ok) return res.json();
+    } catch {}
+    return { ok: false, error: 'Не удалось удалить аккаунт' };
+  },
+
   async reactToAnswer(userId: number, questionId: number, reaction: string): Promise<{ ok: boolean; reaction?: string; error?: string }> {
     try {
       if (isServerlessEnvironment()) {

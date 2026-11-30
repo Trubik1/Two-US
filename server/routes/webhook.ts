@@ -3,11 +3,38 @@ import crypto from 'node:crypto';
 import { db } from '../db.js';
 import { config } from '../config.js';
 import { sendTelegramNotification } from '../telegram.js';
+import { STORE_ITEMS_CONFIG } from './store.js';
 
 export const webhookRouter = Router();
 
+function parseInvoicePayload(raw: string): { userId?: number; pairId?: string; itemId?: string; itemType?: string } {
+  if (!raw) return {};
+  if (raw.startsWith('{')) {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  }
+  const [userId, pairId, itemId] = raw.split(':');
+  const itemType = itemId === 'marathon' ? 'marathon' : itemId === 'custom_question' ? 'custom_question' : 'pack';
+  return { userId: userId ? Number(userId) : undefined, pairId, itemId, itemType };
+}
+
 webhookRouter.post('/telegram', async (req: Request, res: Response) => {
   try {
+    // Verify Telegram secret token header when configured (or required in production)
+    const secretHeader = String(req.headers['x-telegram-bot-api-secret-token'] || '');
+    if (config.telegramWebhookSecret) {
+      const a = Buffer.from(secretHeader);
+      const b = Buffer.from(config.telegramWebhookSecret);
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return res.status(401).json({ ok: false, error: 'Invalid webhook secret token' });
+      }
+    } else if (!config.isDev) {
+      return res.status(401).json({ ok: false, error: 'Webhook secret not configured' });
+    }
+
     const update = req.body;
     if (!update) {
       return res.sendStatus(200);
@@ -16,13 +43,24 @@ webhookRouter.post('/telegram', async (req: Request, res: Response) => {
     // 1. Handle pre_checkout_query (Stars payment validation)
     if (update.pre_checkout_query) {
       const pcq = update.pre_checkout_query;
+      const { pairId, itemId } = parseInvoicePayload(String(pcq.invoice_payload || ''));
+      const itemConfig = STORE_ITEMS_CONFIG.find((i) => i.id === itemId);
+      const pair = pairId ? db.prepare('SELECT id FROM pairs WHERE id = ?').get(pairId) : null;
+      const isValid = Boolean(
+        pcq.currency === 'XTR' &&
+        itemConfig &&
+        Number(pcq.total_amount) === Number(itemConfig.starsAmount) &&
+        pair
+      );
+
       if (config.telegramBotToken) {
         await fetch(`https://api.telegram.org/bot${config.telegramBotToken}/answerPreCheckoutQuery`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             pre_checkout_query_id: pcq.id,
-            ok: true,
+            ok: isValid,
+            ...(isValid ? {} : { error_message: 'Товар или пара не найдены' }),
           }),
         });
       }
@@ -33,12 +71,7 @@ webhookRouter.post('/telegram', async (req: Request, res: Response) => {
     if (update.message?.successful_payment) {
       const payment = update.message.successful_payment;
       const from = update.message.from;
-      let payloadData: any = {};
-      try {
-        payloadData = JSON.parse(payment.invoice_payload);
-      } catch (e) {
-        console.warn('Could not parse invoice payload JSON', payment.invoice_payload);
-      }
+      const payloadData = parseInvoicePayload(String(payment.invoice_payload || ''));
 
       const purchaseId = 'pur_' + crypto.randomUUID();
       const userId = payloadData.userId || from.id;
@@ -49,12 +82,19 @@ webhookRouter.post('/telegram', async (req: Request, res: Response) => {
       const chargeId = payment.telegram_payment_charge_id;
 
       if (pairId) {
+        if (chargeId) {
+          const existing = db.prepare('SELECT id FROM purchases WHERE telegram_charge_id = ?').get(chargeId);
+          if (existing) {
+            return res.sendStatus(200);
+          }
+        }
+
         db.prepare(`
           INSERT INTO purchases (id, user_id, pair_id, item_type, item_id, stars_amount, telegram_charge_id)
           VALUES (?, ?, ?, ?, ?, ?, ?)
         `).run(purchaseId, userId, pairId, itemType, itemId, starsAmount, chargeId);
 
-        if (itemType === 'marathon') {
+        if (itemType === 'marathon' || itemId === 'marathon') {
           db.prepare('UPDATE pairs SET current_question_index = current_question_index + 1 WHERE id = ?')
             .run(pairId);
         }

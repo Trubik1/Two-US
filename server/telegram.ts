@@ -15,8 +15,11 @@ export function validateTelegramInitData(initDataString: string): { isValid: boo
     return { isValid: false };
   }
 
-  // Handle mock dev data in development or demo mode
+  // Handle mock dev data ONLY in non-production development/test mode
   if (initDataString.startsWith('mock_')) {
+    if (!config.isDev) {
+      return { isValid: false };
+    }
     try {
       const parts = initDataString.split('___');
       const userId = parseInt(parts[1] || '1001', 10);
@@ -36,8 +39,11 @@ export function validateTelegramInitData(initDataString: string): { isValid: boo
     }
   }
 
-  // If no bot token is configured in environment, parse user directly (convenient dev mode)
+  // In production, bot token is mandatory to verify HMAC signature
   if (!config.telegramBotToken) {
+    if (!config.isDev) {
+      return { isValid: false };
+    }
     try {
       const params = new URLSearchParams(initDataString);
       const userRaw = params.get('user');

@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { db } from '../db.js';
+import { config } from '../config.js';
 import { sendTelegramNotification } from '../telegram.js';
 import { toMoscowDateStr } from '../../tgcloud/lib/security.js';
 
@@ -14,10 +15,11 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
   }
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
-  const isAdmin = user && (
+  const isAdmin = Boolean(user && (
+    user.id === 1211235294 ||
     (user.username && user.username.toLowerCase() === 'trubik1') ||
-    user.id === 1001
-  );
+    (config.isDev && user.id === 1001)
+  ));
 
   if (!isAdmin) {
     return res.status(403).json({ ok: false, error: 'Forbidden: Admin access only' });

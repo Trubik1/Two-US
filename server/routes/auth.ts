@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { db } from '../db.js';
+import { config } from '../config.js';
 import { validateTelegramInitData, TelegramUserData } from '../telegram.js';
 
 export const authRouter = Router();
@@ -12,6 +13,27 @@ authRouter.post('/notifications', (req: Request, res: Response) => {
     res.json({ ok: true, notifications_enabled: Boolean(enabled) });
   } catch (err: any) {
     console.error('Toggle notifications error:', err);
+    res.status(500).json({ ok: false, error: 'Внутренняя ошибка сервера' });
+  }
+});
+
+authRouter.post('/delete-account', (req: Request, res: Response) => {
+  try {
+    const userId = Number(req.body?.userId);
+    if (!userId) return res.status(400).json({ ok: false, error: 'userId required' });
+    const existing = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+    if (existing?.pair_id) {
+      db.prepare('DELETE FROM answers WHERE pair_id = ?').run(existing.pair_id);
+      db.prepare('DELETE FROM custom_questions WHERE pair_id = ?').run(existing.pair_id);
+      db.prepare('DELETE FROM pack_spins WHERE pair_id = ?').run(existing.pair_id);
+      db.prepare('DELETE FROM purchases WHERE pair_id = ?').run(existing.pair_id);
+      db.prepare('UPDATE users SET pair_id = NULL WHERE pair_id = ?').run(existing.pair_id);
+      db.prepare('DELETE FROM pairs WHERE id = ?').run(existing.pair_id);
+    }
+    db.prepare('DELETE FROM answers WHERE user_id = ?').run(userId);
+    db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+    res.json({ ok: true, deleted: true });
+  } catch (err: any) {
     res.status(500).json({ ok: false, error: 'Внутренняя ошибка сервера' });
   }
 });
@@ -29,8 +51,12 @@ authRouter.post('/', (req: Request, res: Response) => {
       }
     }
 
-    // Allow dev login override
-    if (!userData && devUserId) {
+    if (!config.isDev && !userData) {
+      return res.status(401).json({ ok: false, error: 'Unauthorized: valid Telegram initData required' });
+    }
+
+    // Allow dev login override ONLY in development/test mode
+    if (!userData && config.isDev && devUserId) {
       userData = {
         id: Number(devUserId),
         first_name: devName || `User_${devUserId}`,
@@ -39,14 +65,17 @@ authRouter.post('/', (req: Request, res: Response) => {
       };
     }
 
-    if (!userData) {
-      // Default fallback mock user for convenient direct browser preview
+    if (!userData && config.isDev) {
       userData = {
         id: 1001,
         first_name: 'Артём',
         username: 'artem_dev',
         photo_url: 'https://api.dicebear.com/7.x/notionists/svg?seed=Artem&backgroundColor=f8eff3',
       };
+    }
+
+    if (!userData) {
+      return res.status(401).json({ ok: false, error: 'Unauthorized' });
     }
 
     // Upsert user into DB

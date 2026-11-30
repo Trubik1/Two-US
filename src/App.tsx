@@ -14,7 +14,6 @@ import { SettingsModal } from './components/SettingsModal.js';
 import { AdminPanelModal } from './components/AdminPanelModal.js';
 import { StreakCelebrationModal } from './components/StreakCelebrationModal.js';
 import { Avatar } from './components/Avatar.js';
-import { StyleSwitcher, DesignStyle } from './components/StyleSwitcher.js';
 
 import { formatRelationshipDuration } from './utils/date.js';
 import { Calendar, Edit3, Check } from 'lucide-react';
@@ -24,16 +23,6 @@ export const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [pair, setPair] = useState<Pair | null>(null);
   const [partner, setPartner] = useState<User | null>(null);
-
-  // Design Style state (5 variants)
-  const [currentStyle, setCurrentStyle] = useState<DesignStyle>(() => {
-    return (localStorage.getItem('couple-qa-style') as DesignStyle) || 'editorial';
-  });
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-style', currentStyle);
-    localStorage.setItem('couple-qa-style', currentStyle);
-  }, [currentStyle]);
 
   // Tab & UI state
   const [currentTab, setCurrentTab] = useState<NavTab>('today');

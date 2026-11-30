@@ -1,4 +1,4 @@
-import { table, integer, text, boolean, index } from 'sdk/db';
+import { table, integer, text, boolean, index, uniqueIndex } from 'sdk/db';
 
 export const users = table('users', {
   id: integer('id').primaryKey(),
@@ -79,6 +79,7 @@ export const purchases = table('purchases', {
   created_at: text('created_at').notNull(),
 }, (t) => ({
   pairPurIdx: index('idx_purchases_pair').on(t.pair_id),
+  chargeUniqueIdx: uniqueIndex('idx_purchases_charge_id').on(t.telegram_charge_id),
 }));
 
 export const customQuestions = table('custom_questions', {

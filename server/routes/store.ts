@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import crypto from 'node:crypto';
 import { db } from '../db.js';
+import { config } from '../config.js';
 import { createTelegramInvoiceLink } from '../telegram.js';
 
 export const storeRouter = Router();
@@ -158,8 +159,11 @@ storeRouter.post('/create-invoice', async (req: Request, res: Response) => {
   }
 });
 
-// Mock purchase for web preview / dev testing mode
+// Mock purchase ONLY for dev testing mode
 storeRouter.post('/mock-purchase', (req: Request, res: Response) => {
+  if (!config.isDev) {
+    return res.status(403).json({ ok: false, error: 'Mock purchase is disabled in production' });
+  }
   try {
     const { userId, itemId, itemType } = req.body;
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;

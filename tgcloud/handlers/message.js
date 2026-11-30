@@ -28,6 +28,16 @@ export default async function (message, ctx) {
       }
 
       if (userId && pairId && itemId) {
+        const chargeId = payment.telegram_payment_charge_id;
+        if (chargeId) {
+          const existingCharge = await db.select().from(purchases)
+            .where(eq(purchases.telegram_charge_id, chargeId))
+            .get();
+          if (existingCharge) {
+            return;
+          }
+        }
+
         await db.insert(purchases).values({
           id: randomId('pur'),
           user_id: Number(userId),
@@ -35,9 +45,9 @@ export default async function (message, ctx) {
           item_type: itemType || 'pack',
           item_id: itemId,
           stars_amount: Number(payment.total_amount || 0),
-          telegram_charge_id: payment.telegram_payment_charge_id,
+          telegram_charge_id: chargeId,
           created_at: new Date().toISOString(),
-        }).onConflictDoNothing().run();
+        }).onConflictDoNothing({ target: purchases.telegram_charge_id }).run();
 
         if (itemType === 'marathon' || itemId === 'marathon') {
           const pair = await db.select().from(pairs).where(eq(pairs.id, String(pairId))).get();

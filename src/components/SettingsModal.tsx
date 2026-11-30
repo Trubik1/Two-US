@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Shield, RefreshCw, Bell, FileText, HelpCircle } from 'lucide-react';
+import { X, Shield, RefreshCw, Bell, FileText, HelpCircle, Trash2, ScrollText } from 'lucide-react';
 import { User, Pair } from '../types.js';
 import { api } from '../api.js';
 import { tg } from '../utils/telegram.js';
@@ -27,12 +27,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onResetPair,
   onOpenAdmin,
 }) => {
-  const [subView, setSubView] = useState<'main' | 'privacy' | 'support'>('main');
+  const [subView, setSubView] = useState<'main' | 'privacy' | 'terms' | 'support'>('main');
+  const [confirmAction, setConfirmAction] = useState<'unlink' | 'delete' | null>(null);
+  const [actionLoading, setActionLoading] = useState(false);
   const [notifSaving, setNotifSaving] = useState(false);
 
   if (!isOpen) return null;
 
+  const isAdmin = Boolean(
+    user.is_admin ||
+    (user.username && user.username.toLowerCase() === 'trubik1') ||
+    user.id === 1001
+  );
+
   const notificationsEnabled = user.notifications_enabled !== false;
+
+  const closeAll = () => {
+    setSubView('main');
+    setConfirmAction(null);
+    onClose();
+  };
 
   const handleToggleNotif = async () => {
     if (!onToggleNotifications || notifSaving) return;
@@ -45,42 +59,96 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
-  const isAdmin = Boolean(
-    user.is_admin ||
-    (user.username && user.username.toLowerCase() === 'trubik1') ||
-    user.id === 1001
-  );
-
-  const handleUnlink = async () => {
-    if (window.confirm('Вы уверены, что хотите отвязать текущую пару? Это сбросит совместную историю.')) {
-      tg.haptic.notification('warning');
-      await api.unlinkPair(user.id);
+  const handleConfirmedAction = async () => {
+    if (!confirmAction || actionLoading) return;
+    setActionLoading(true);
+    tg.haptic.notification('warning');
+    try {
+      if (confirmAction === 'unlink') {
+        await api.unlinkPair(user.id);
+      } else if (confirmAction === 'delete') {
+        await api.deleteAccount(user.id);
+      }
       onResetPair();
-      onClose();
+      closeAll();
+    } finally {
+      setActionLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xl animate-fadeIn">
-      <div className="liquid-glass w-full max-w-md p-6 shadow-2xl relative flex flex-col gap-4 border border-white/14">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Настройки"
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') closeAll();
+      }}
+      onClick={closeAll}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xl animate-fadeIn"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="liquid-glass w-full max-w-md p-6 shadow-2xl relative flex flex-col gap-4 border border-white/14"
+      >
         <button
-          onClick={() => {
-            setSubView('main');
-            onClose();
-          }}
+          onClick={closeAll}
           className="absolute right-4 top-4 p-2 rounded-full text-neutral-400 hover:text-white hover:bg-white/10 transition-colors"
           aria-label="Закрыть"
         >
           <X className="w-4 h-4" strokeWidth={1.5} />
         </button>
 
-        {subView === 'privacy' ? (
+        {confirmAction ? (
+          <div className="flex flex-col gap-3.5 pt-1">
+            <h3 className="text-lg font-semibold text-white">
+              {confirmAction === 'delete' ? 'Удалить аккаунт и данные?' : 'Разорвать связь с партнёром?'}
+            </h3>
+            <p className="text-xs text-neutral-300 leading-relaxed">
+              {confirmAction === 'delete'
+                ? 'Ваш профиль, все ответы и история текущей пары будут безвозвратно удалены.'
+                : 'Текущая пара будет расформирована, а совместная история ответов сброшена.'}
+            </p>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                onClick={() => setConfirmAction(null)}
+                disabled={actionLoading}
+                className="py-2.5 rounded-xl bg-white/[0.06] border border-white/12 text-xs font-semibold text-neutral-200 hover:bg-white/10"
+              >
+                Отмена
+              </button>
+              <button
+                onClick={handleConfirmedAction}
+                disabled={actionLoading}
+                className="py-2.5 rounded-xl bg-rose-500/85 hover:bg-rose-500 text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {actionLoading ? 'Удаление...' : confirmAction === 'delete' ? 'Удалить навсегда' : 'Разорвать'}
+              </button>
+            </div>
+          </div>
+        ) : subView === 'privacy' ? (
           <div className="flex flex-col gap-3">
             <h3 className="text-lg font-semibold text-white">Политика приватности</h3>
             <div className="text-xs text-neutral-300 leading-relaxed space-y-2 max-h-64 overflow-y-auto pr-1">
               <p>Two Us хранит только данные, необходимые для работы вашей пары: Telegram ID, имя, аватар, ответы на вопросы и историю покупок паков.</p>
               <p>Ваши ответы видны только вам и вашему подключённому партнёру. Мы не передаём переписку третьим лицам и не публикуем её.</p>
-              <p>При разрыве связи с партнёром в настройках история ответов пары удаляется.</p>
+              <p>Вы можете полностью удалить свой аккаунт и все связанные ответы прямо в этом меню настроек.</p>
+            </div>
+            <button
+              onClick={() => setSubView('main')}
+              className="w-full py-2.5 rounded-xl bg-white text-black text-xs font-semibold"
+            >
+              Назад в настройки
+            </button>
+          </div>
+        ) : subView === 'terms' ? (
+          <div className="flex flex-col gap-3">
+            <h3 className="text-lg font-semibold text-white">Условия использования</h3>
+            <div className="text-xs text-neutral-300 leading-relaxed space-y-2 max-h-64 overflow-y-auto pr-1">
+              <p>Сервис Two Us предоставляется для личного общения пар внутри Telegram.</p>
+              <p>Цифровые товары (тематические паки вопросов, марафон, тайный вопрос) оплачиваются через Telegram Stars и открываются для вашей текущей пары сразу после подтверждения оплаты.</p>
+              <p>По вопросам возврата и спорных списаний используйте команду /paysupport в боте @two_us_bot.</p>
             </div>
             <button
               onClick={() => setSubView('main')}
@@ -160,17 +228,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             {/* Trust Links */}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 onClick={() => setSubView('privacy')}
-                className="py-2.5 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-medium text-neutral-300 flex items-center justify-center gap-1.5 transition-colors"
+                className="py-2.5 px-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[11px] font-medium text-neutral-300 flex items-center justify-center gap-1 transition-colors"
               >
                 <FileText className="w-3.5 h-3.5" />
                 <span>Приватность</span>
               </button>
               <button
+                onClick={() => setSubView('terms')}
+                className="py-2.5 px-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[11px] font-medium text-neutral-300 flex items-center justify-center gap-1 transition-colors"
+              >
+                <ScrollText className="w-3.5 h-3.5" />
+                <span>Условия</span>
+              </button>
+              <button
                 onClick={() => setSubView('support')}
-                className="py-2.5 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-medium text-neutral-300 flex items-center justify-center gap-1.5 transition-colors"
+                className="py-2.5 px-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[11px] font-medium text-neutral-300 flex items-center justify-center gap-1 transition-colors"
               >
                 <HelpCircle className="w-3.5 h-3.5" />
                 <span>Поддержка</span>
@@ -182,7 +257,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 onClick={() => {
                   tg.haptic.impact('medium');
-                  onClose();
+                  closeAll();
                   onOpenAdmin();
                 }}
                 className="w-full py-2.5 px-4 rounded-xl bg-white/[0.08] hover:bg-white/14 border border-white/20 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm"
@@ -192,16 +267,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
             )}
 
-            {/* Unlink pair button */}
-            {pair && (
+            {/* Unlink & Delete Account */}
+            <div className="flex flex-col gap-2">
+              {pair && (
+                <button
+                  onClick={() => setConfirmAction('unlink')}
+                  className="w-full py-2.5 px-4 rounded-xl border border-neutral-800 text-neutral-400 hover:text-amber-300 hover:border-amber-500/30 hover:bg-amber-500/5 active:scale-[0.99] transition-all text-xs font-medium flex items-center justify-center gap-2"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span>Разорвать связь с партнером</span>
+                </button>
+              )}
               <button
-                onClick={handleUnlink}
-                className="w-full py-2.5 px-4 rounded-xl border border-neutral-800 text-neutral-400 hover:text-red-400 hover:border-red-500/30 hover:bg-red-500/5 active:scale-[0.99] transition-all text-xs font-medium flex items-center justify-center gap-2"
+                onClick={() => setConfirmAction('delete')}
+                className="w-full py-2.5 px-4 rounded-xl border border-neutral-800/80 text-neutral-500 hover:text-red-400 hover:border-red-500/30 hover:bg-red-500/5 active:scale-[0.99] transition-all text-xs font-medium flex items-center justify-center gap-2"
               >
-                <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.5} />
-                <span>Разорвать связь с партнером</span>
+                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span>Удалить аккаунт и данные</span>
               </button>
-            )}
+            </div>
           </>
         )}
       </div>

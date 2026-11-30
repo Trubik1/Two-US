@@ -20,8 +20,40 @@ initDatabase();
 
 const app = express();
 
-app.use(cors());
-app.use(express.json());
+const allowedOrigins = new Set([
+  config.appUrl,
+  'https://web.telegram.org',
+  'https://app9127420400.tgcloud.ai',
+]);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || config.isDev || allowedOrigins.has(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error('Not allowed by CORS'));
+  },
+}));
+
+// Basic in-memory rate limiting for /api routes in production
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+app.use('/api', (req, res, next) => {
+  if (config.isDev) return next();
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  const bucket = rateBuckets.get(ip);
+  if (!bucket || now > bucket.resetAt) {
+    rateBuckets.set(ip, { count: 1, resetAt: now + 60_000 });
+    return next();
+  }
+  bucket.count += 1;
+  if (bucket.count > 120) {
+    return res.status(429).json({ ok: false, error: 'Too many requests' });
+  }
+  next();
+});
+
+app.use(express.json({ limit: '64kb' }));
 
 // API Routes
 app.use('/api/auth', authRouter);

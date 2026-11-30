@@ -1,6 +1,6 @@
 import { EndpointError } from 'sdk';
 import { db, eq } from 'sdk/db';
-import { users, pairs } from '../schema.js';
+import { users, pairs, answers, customQuestions, packSpins, purchases } from '../schema.js';
 import { ensureSeeded } from '../lib/seed.js';
 import { isAdminUser } from '../lib/helpers.js';
 
@@ -21,6 +21,24 @@ export default async function (input, ctx) {
       .where(eq(users.id, userId))
       .run();
     return { ok: true, notifications_enabled: enabled };
+  }
+
+  if (input?.action === 'delete_account') {
+    const existingUser = await db.select().from(users).where(eq(users.id, userId)).get();
+    if (existingUser?.pair_id) {
+      const pair = await db.select().from(pairs).where(eq(pairs.id, existingUser.pair_id)).get();
+      if (pair) {
+        await db.delete(answers).where(eq(answers.pair_id, pair.id)).run();
+        await db.delete(customQuestions).where(eq(customQuestions.pair_id, pair.id)).run();
+        await db.delete(packSpins).where(eq(packSpins.pair_id, pair.id)).run();
+        await db.delete(purchases).where(eq(purchases.pair_id, pair.id)).run();
+        await db.update(users).set({ pair_id: null }).where(eq(users.pair_id, pair.id)).run();
+        await db.delete(pairs).where(eq(pairs.id, pair.id)).run();
+      }
+    }
+    await db.delete(answers).where(eq(answers.user_id, userId)).run();
+    await db.delete(users).where(eq(users.id, userId)).run();
+    return { ok: true, deleted: true };
   }
   const firstName = tgUser.first_name || 'Пользователь';
   const lastName = tgUser.last_name || null;

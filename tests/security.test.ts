@@ -162,6 +162,54 @@ describe('Security Audit & Regression Test Suite', () => {
     assert.equal(computeStreak(answers.slice(0, 2), 1, 2, nowMs), 0, 'Broken streak returns 0');
   });
 
+  test('SEC-11 (Webhook idempotency & split payload): duplicate charge_id does not advance marathon twice', async () => {
+    const beforeToday = await apiCall(`/api/questions/today?userId=${user1Id}`, { method: 'GET' });
+    const startIdx = beforeToday.data.pairIndex;
+
+    const chargeId = `chg_idemp_${Date.now()}`;
+    const payload = `${user1Id}:${pairId}:marathon`;
+    const updateBody = {
+      message: {
+        from: { id: user1Id, first_name: 'User1' },
+        successful_payment: {
+          invoice_payload: payload,
+          total_amount: 5,
+          telegram_payment_charge_id: chargeId,
+        },
+      },
+    };
+
+    const res1 = await fetch(`${baseUrl}/api/webhook/telegram`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updateBody),
+    });
+    assert.equal(res1.status, 200);
+    const res2 = await fetch(`${baseUrl}/api/webhook/telegram`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updateBody),
+    });
+    assert.equal(res2.status, 200);
+
+    const afterToday = await apiCall(`/api/questions/today?userId=${user1Id}`, { method: 'GET' });
+    assert.equal(afterToday.data.pairIndex, startIdx + 1, 'Marathon must advance only once per telegram_charge_id');
+  });
+
+  test('SEC-12 (Account deletion): delete-account removes user and cleans up pair', async () => {
+    const tempId = 3998;
+    await apiCall('/api/auth', {
+      method: 'POST',
+      body: JSON.stringify({ devUserId: tempId, devUsername: 'temp_del', devName: 'TempDel' }),
+    });
+    const delRes = await apiCall('/api/auth/delete-account', {
+      method: 'POST',
+      body: JSON.stringify({ userId: tempId }),
+    });
+    assert.equal(delRes.status, 200);
+    assert.equal(delRes.data.deleted, true);
+  });
+
   test('Cleanup: unlink test security pair', async () => {
     await apiCall('/api/pair/unlink', {
       method: 'POST',
