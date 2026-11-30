@@ -31,26 +31,26 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
   streak,
   partnerName,
 }) => {
-  const [phase, setPhase] = useState<'animating' | 'revealed' | 'extended'>('animating');
+  const [phase, setPhase] = useState<'igniting' | 'revealed' | 'extended'>('igniting');
 
   useEffect(() => {
     if (!isOpen || streak < 1) return;
 
-    setPhase('animating');
+    setPhase('igniting');
 
-    const tSquash = window.setTimeout(() => tg.haptic.impact('light'), 240);
-    const tLand = window.setTimeout(() => {
+    const tSpark = window.setTimeout(() => tg.haptic.impact('light'), 250);
+    const tReveal = window.setTimeout(() => {
       setPhase('revealed');
       tg.haptic.impact('heavy');
-    }, 680);
+    }, 780);
     const tExtend = window.setTimeout(() => {
       setPhase('extended');
       tg.haptic.notification('success');
-    }, 1180);
+    }, 1220);
 
     return () => {
-      window.clearTimeout(tSquash);
-      window.clearTimeout(tLand);
+      window.clearTimeout(tSpark);
+      window.clearTimeout(tReveal);
       window.clearTimeout(tExtend);
     };
   }, [isOpen, streak]);
@@ -67,10 +67,10 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
   const fullCount = todayIdx - activeStartIdx + 1;
   const pillCols = isExtended ? fullCount : preExtendCount;
 
-  // Exact 32px circle geometry inside 7 equal 44px columns (7 * 44 = 308px)
+  // Exact 32px circle geometry inside 7 equal 44px columns
   const colW = 44;
   const circleSize = 32;
-  const padX = (colW - circleSize) / 2; // 6px
+  const padX = (colW - circleSize) / 2;
   const pillLeft = activeStartIdx * colW + padX;
   const pillWidth = pillCols > 0 ? pillCols * colW - padX * 2 : 0;
 
@@ -89,65 +89,76 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
 
       {/* Center Stage */}
       <div className="w-full max-w-sm flex flex-col items-center text-center">
-        {/* Smooth 60fps Flame Stage */}
+        {/* Fire Ignition Stage */}
         <div className="relative w-40 h-44 flex items-center justify-center">
+          {/* Warm Ignition Halo (fades in smoothly as fire catches) */}
+          <div
+            className="absolute w-32 h-32 rounded-full pointer-events-none transition-opacity duration-700"
+            style={{
+              background: 'radial-gradient(circle, rgba(255,150,0,0.28) 0%, rgba(255,75,75,0.08) 45%, transparent 72%)',
+              opacity: isRevealed ? 1 : 0.15,
+            }}
+          />
+
           {/* Floor shadow */}
           <div className="absolute bottom-3 w-20 h-4 rounded-full bg-black/55" />
 
-          {/* Sparks on landing */}
-          {isRevealed && (
-            <svg
-              viewBox="0 0 160 160"
-              className="absolute -top-3 w-40 h-40 pointer-events-none transition-opacity duration-500"
-              style={{ opacity: isExtended ? 0 : 1 }}
-            >
-              <line x1="42" y1="54" x2="31" y2="36" stroke="#FFC800" strokeWidth="3.5" strokeLinecap="round" />
-              <line x1="80" y1="30" x2="80" y2="12" stroke="#FFC800" strokeWidth="3.5" strokeLinecap="round" />
-              <line x1="118" y1="54" x2="129" y2="36" stroke="#FFC800" strokeWidth="3.5" strokeLinecap="round" />
-              <rect x="46" y="24" width="7" height="7" rx="1.5" fill="#FF4B4B" transform="rotate(24 49 27)" />
-              <rect x="108" y="22" width="7" height="7" rx="1.5" fill="#FF4B4B" transform="rotate(-18 111 25)" />
-            </svg>
-          )}
+          {/* Tiny soft glowing embers rising during ignition (no straight stick lines) */}
+          <div className="absolute inset-0 pointer-events-none">
+            <span
+              className="absolute left-[38%] top-[28%] w-2 h-2 rounded-full bg-[#FFC800] animate-duo-ember"
+              style={{ animationDelay: '340ms' }}
+            />
+            <span
+              className="absolute left-[62%] top-[24%] w-1.5 h-1.5 rounded-full bg-[#FF9600] animate-duo-ember"
+              style={{ animationDelay: '460ms' }}
+            />
+            <span
+              className="absolute left-[50%] top-[18%] w-2 h-2 rounded-full bg-[#FF4B4B] animate-duo-ember"
+              style={{ animationDelay: '560ms' }}
+            />
+          </div>
 
-          {/* Outer Flame Shell (Grey -> Golden Yellow, continuous 60fps keyframe) */}
-          <div className="relative w-28 h-32 animate-duo-shell">
-            {/* Grey Base Silhouette */}
-            <svg viewBox="0 0 120 140" className="w-full h-full animate-duo-grey-fade">
-              <path
-                d="M64 10C78 24 98 48 98 80C98 110 81 128 60 128C37 128 22 109 22 81C22 61 32 45 38 39C40 48 45 53 51 50C47 36 54 20 64 10Z"
-                fill="#4B5963"
-              />
-              <path
-                d="M60 72C68 79 77 90 77 104C77 115 69 123 59 123C49 123 42 115 42 105C42 92 52 80 60 72Z"
-                fill="#37464F"
-              />
-            </svg>
+          {/* Unified Flame (Grey Base -> Bottom-to-Top Fire Sweep + Gentle Lick) */}
+          <div className="relative w-28 h-32 animate-duo-ignite-motion">
+            <div className={`w-full h-full ${isRevealed ? 'animate-duo-lick' : ''}`}>
+              {/* Dormant Grey Flame */}
+              <svg viewBox="0 0 120 140" className="w-full h-full animate-duo-grey-fade">
+                <path
+                  d="M64 10C78 24 98 48 98 80C98 110 81 128 60 128C37 128 22 109 22 81C22 61 32 45 38 39C40 48 45 53 51 50C47 36 54 20 64 10Z"
+                  fill="#4B5963"
+                />
+                <path
+                  d="M60 72C68 79 77 90 77 104C77 115 69 123 59 123C49 123 42 115 42 105C42 92 52 80 60 72Z"
+                  fill="#37464F"
+                />
+              </svg>
 
-            {/* Golden Outer Shell */}
-            <svg viewBox="0 0 120 140" className="w-full h-full absolute inset-0 animate-duo-color-reveal">
-              <path
-                d="M64 10C78 24 98 48 98 80C98 110 81 128 60 128C37 128 22 109 22 81C22 61 32 45 38 39C40 48 45 53 51 50C47 36 54 20 64 10Z"
-                fill="#FFC800"
-              />
-            </svg>
-
-            {/* Inner Coral-Orange + White Core (Independent higher leap!) */}
-            <svg viewBox="0 0 120 140" className="w-full h-full absolute inset-0 animate-duo-core animate-duo-color-reveal">
-              <defs>
-                <linearGradient id="duoInnerGrad2" x1="60" y1="36" x2="60" y2="122" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#FF4B4B" />
-                  <stop offset="100%" stopColor="#FF9600" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M62 36C74 49 87 65 87 86C87 108 75 122 60 122C43 122 33 108 33 87C33 74 40 63 45 58C46 64 50 68 55 66C52 55 56 44 62 36Z"
-                fill="url(#duoInnerGrad2)"
-              />
-              <path
-                d="M60 77C66 83 73 92 73 103C73 113 67 119 59 119C51 119 46 113 46 104C46 93 54 83 60 77Z"
-                fill="#FFFFFF"
-              />
-            </svg>
+              {/* Lit 3-Layer Flame Sweeping Upward From Bottom */}
+              <svg viewBox="0 0 120 140" className="w-full h-full absolute inset-0 animate-duo-ignite-fill">
+                <defs>
+                  <linearGradient id="duoInnerGrad3" x1="60" y1="36" x2="60" y2="122" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#FF4B4B" />
+                    <stop offset="100%" stopColor="#FF9600" />
+                  </linearGradient>
+                </defs>
+                {/* Golden Outer Rim */}
+                <path
+                  d="M64 10C78 24 98 48 98 80C98 110 81 128 60 128C37 128 22 109 22 81C22 61 32 45 38 39C40 48 45 53 51 50C47 36 54 20 64 10Z"
+                  fill="#FFC800"
+                />
+                {/* Coral-to-Orange Inner Flame */}
+                <path
+                  d="M62 36C74 49 87 65 87 86C87 108 75 122 60 122C43 122 33 108 33 87C33 74 40 63 45 58C46 64 50 68 55 66C52 55 56 44 62 36Z"
+                  fill="url(#duoInnerGrad3)"
+                />
+                {/* White-Hot Core */}
+                <path
+                  d="M60 77C66 83 73 92 73 103C73 113 67 119 59 119C51 119 46 113 46 104C46 93 54 83 60 77Z"
+                  fill="#FFFFFF"
+                />
+              </svg>
+            </div>
           </div>
         </div>
 
@@ -210,7 +221,7 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
                     left: `${pillLeft}px`,
                     width: `${pillWidth}px`,
                     background: 'linear-gradient(90deg, #FF7B3B 0%, #FFC800 100%)',
-                    transition: 'width 400ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+                    transition: 'width 420ms cubic-bezier(0.34, 1.56, 0.64, 1)',
                   }}
                 />
               )}
