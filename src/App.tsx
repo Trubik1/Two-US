@@ -371,6 +371,7 @@ export const App: React.FC = () => {
 
   // Auto-trigger Duolingo-style streak celebration once per day when revealed
   const [isStreakModalOpen, setIsStreakModalOpen] = useState(false);
+  const [streakPreviewCount, setStreakPreviewCount] = useState<number | null>(null);
   useEffect(() => {
     const streak = todayData?.streak || 0;
     if (!todayData?.isRevealed || streak < 1) return;
@@ -683,6 +684,10 @@ export const App: React.FC = () => {
           pair={pair}
           partner={partner}
           activeQuestionId={todayData?.question?.id}
+          onTestStreakAnimation={() => {
+            setStreakPreviewCount(Math.max(1, todayData?.streak || 3));
+            setIsStreakModalOpen(true);
+          }}
           onRefreshData={() => {
             initAuth(user.id, user.first_name);
             loadTodayQuestion();
@@ -693,8 +698,11 @@ export const App: React.FC = () => {
 
       <StreakCelebrationModal
         isOpen={isStreakModalOpen}
-        onClose={() => setIsStreakModalOpen(false)}
-        streak={todayData?.streak || 0}
+        onClose={() => {
+          setIsStreakModalOpen(false);
+          setStreakPreviewCount(null);
+        }}
+        streak={streakPreviewCount ?? (todayData?.streak || 0)}
         partnerName={partner?.first_name}
       />
     </div>

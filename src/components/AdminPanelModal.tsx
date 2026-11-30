@@ -27,6 +27,7 @@ interface AdminPanelModalProps {
   partner: User | null;
   activeQuestionId?: number;
   onRefreshData: () => void;
+  onTestStreakAnimation?: () => void;
 }
 
 export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
@@ -37,6 +38,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   partner,
   activeQuestionId,
   onRefreshData,
+  onTestStreakAnimation,
 }) => {
   const [activeTab, setActiveTab] = useState<'controls' | 'directory'>('controls');
   const [stats, setStats] = useState<any>(null);
@@ -424,6 +426,17 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   💌 Эффект в боте
                 </button>
               </div>
+              {onTestStreakAnimation && (
+                <button
+                  onClick={() => {
+                    onClose();
+                    setTimeout(() => onTestStreakAnimation(), 120);
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl bg-white/[0.08] hover:bg-white/14 border border-white/16 text-xs font-semibold text-amber-300 flex items-center justify-center gap-1.5"
+                >
+                  <span>🔥 Тест анимации стрика</span>
+                </button>
+              )}
             </div>
 
             {/* Danger Zone */}

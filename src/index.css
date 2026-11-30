@@ -204,7 +204,11 @@ button, a, input, textarea {
 @keyframes popIn {
   0% {
     opacity: 0;
-    transform: scale(0.85);
+    transform: scale(0.7);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
   }
   100% {
     opacity: 1;
@@ -212,51 +216,21 @@ button, a, input, textarea {
   }
 }
 
-@keyframes streakCardIn {
-  0% {
-    opacity: 0;
-    transform: translateY(16px) scale(0.96);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes flameIgnite {
-  0% {
-    opacity: 0;
-    transform: scale(0.6) translateY(8px);
-  }
-  65% {
-    opacity: 1;
-    transform: scale(1.06) translateY(-2px);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-@keyframes flameBreath {
+@keyframes flamePulse {
   0%, 100% {
-    transform: scaleY(1) scaleX(1);
+    transform: scale(1) translateY(0);
+    filter: drop-shadow(0 0 14px rgba(251, 191, 36, 0.45));
   }
   50% {
-    transform: scaleY(1.04) scaleX(0.98);
+    transform: scale(1.08) translateY(-3px);
+    filter: drop-shadow(0 0 24px rgba(251, 191, 36, 0.75));
   }
 }
 
 .animate-popIn {
-  animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.animate-streak-card {
-  animation: streakCardIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.animate-flame-ignite {
-  transform-origin: bottom center;
-  animation: flameIgnite 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards,
-             flameBreath 2.6s ease-in-out 0.6s infinite;
+.animate-flame {
+  animation: flamePulse 1.8s ease-in-out infinite;
 }
