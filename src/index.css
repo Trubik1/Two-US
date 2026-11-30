@@ -235,84 +235,57 @@ button, a, input, textarea {
   animation: flamePulse 1.8s ease-in-out infinite;
 }
 
-@keyframes duoIgniteFill {
-  0%, 16% {
-    clip-path: inset(100% 0 0 0);
-    filter: brightness(0.9);
-  }
-  58% {
-    clip-path: inset(0% 0 0 0);
-    filter: brightness(1.12);
-  }
-  100% {
-    clip-path: inset(0% 0 0 0);
-    filter: brightness(1);
-  }
-}
-
-@keyframes duoIgniteMotion {
-  0%, 16% {
-    transform: translateY(0) scale(1);
-  }
-  30% {
-    transform: translateY(4px) scaleX(1.06) scaleY(0.94);
-  }
-  52% {
-    transform: translateY(-10px) scaleX(0.96) scaleY(1.08);
-  }
-  72% {
-    transform: translateY(2px) scaleX(1.02) scaleY(0.98);
-  }
-  86%, 100% {
-    transform: translateY(0) scale(1);
-  }
-}
-
 @keyframes duoFlameLick {
   0%, 100% {
     transform: scaleY(1) skewX(0deg);
   }
   35% {
-    transform: scaleY(1.04) skewX(-2deg);
+    transform: scaleY(1.035) skewX(-1.5deg);
   }
   70% {
-    transform: scaleY(0.98) skewX(2deg);
+    transform: scaleY(0.985) skewX(1.5deg);
+  }
+}
+
+@keyframes duoTailSweep {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scaleY(0.4);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(-10px) scaleY(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-38px) scaleY(0.6);
   }
 }
 
 @keyframes duoEmberFloat {
   0% {
     opacity: 0;
-    transform: translateY(8px) scale(0.4);
+    transform: translateY(12px) scale(0.4);
   }
   30% {
-    opacity: 0.9;
-    transform: translateY(-10px) scale(1);
+    opacity: 0.95;
+    transform: translateY(-8px) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translateY(-38px) scale(0.2);
+    transform: translateY(-42px) scale(0.2);
   }
 }
 
-@keyframes duoGreyFade {
-  0%, 18% { opacity: 1; }
-  62%, 100% { opacity: 0; }
-}
-
 @keyframes duoNumPop {
-  0% { transform: translateY(14px) scale(0.86); opacity: 0; }
-  60% { transform: translateY(-2px) scale(1.08); opacity: 1; }
+  0% { transform: translateY(18px) scale(0.84); opacity: 0; }
+  60% { transform: translateY(-3px) scale(1.1); opacity: 1; }
   100% { transform: translateY(0) scale(1); opacity: 1; }
 }
 
-.animate-duo-ignite-fill {
-  animation: duoIgniteFill 950ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.animate-duo-ignite-motion {
-  transform-origin: center bottom;
-  animation: duoIgniteMotion 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+@keyframes duoSplashRing {
+  0% { opacity: 0.95; transform: scale(0.75); }
+  100% { opacity: 0; transform: scale(1.65); }
 }
 
 .animate-duo-lick {
@@ -320,14 +293,19 @@ button, a, input, textarea {
   animation: duoFlameLick 2.2s ease-in-out infinite;
 }
 
+.animate-duo-tail {
+  transform-origin: center bottom;
+  animation: duoTailSweep 780ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 .animate-duo-ember {
   animation: duoEmberFloat 1100ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.animate-duo-grey-fade {
-  animation: duoGreyFade 950ms ease-out forwards;
+.animate-duo-num-pop {
+  animation: duoNumPop 480ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
 
-.animate-duo-num-pop {
-  animation: duoNumPop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+.animate-duo-splash {
+  animation: duoSplashRing 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
