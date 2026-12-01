@@ -100,6 +100,14 @@ export default async function (message, ctx) {
     try {
       const pair = await db.select().from(pairs).where(sql`UPPER(${pairs.invite_code}) = ${inviteCode}`).get();
       if (pair) {
+        if (pair.user1_id === Number(message.from?.id)) {
+          await api.sendMessage({
+            chat_id: chatId,
+            text: `✨ <b>Это ваша собственная ссылка-приглашение!</b>\n\nПерешлите её партнёру, чтобы он нажал «Принять приглашение» в своём Telegram.`,
+            parse_mode: 'HTML',
+          });
+          return;
+        }
         const inviter = await db.select().from(users).where(eq(users.id, pair.user1_id)).get();
         if (inviter?.first_name) inviterName = inviter.first_name;
       }

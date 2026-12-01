@@ -80,6 +80,9 @@ export default async function (input, ctx) {
       if (partnerId) {
         partner = await db.select().from(users).where(eq(users.id, partnerId)).get();
       }
+    } else {
+      await db.update(users).set({ pair_id: null }).where(eq(users.id, userId)).run();
+      user.pair_id = null;
     }
   }
 

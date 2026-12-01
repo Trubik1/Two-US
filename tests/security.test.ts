@@ -92,7 +92,7 @@ describe('Security Audit & Regression Test Suite', () => {
   });
 
   test('SEC-3 (Data Exposure): pair/info/:code only exposes minimal inviter fields (no username/last_name/id)', async () => {
-    const res = await apiCall(`/api/pair/info/${inviteCode}`, { method: 'GET' });
+    const res = await apiCall(`/api/pair/info/${inviteCode}?userId=${user2Id}`, { method: 'GET' });
     assert.equal(res.status, 200);
     assert.equal(res.data.inviter.username, undefined, 'username must NOT be leaked in public invite preview');
     assert.equal(res.data.inviter.last_name, undefined, 'last_name must NOT be leaked in public invite preview');
@@ -208,6 +208,42 @@ describe('Security Audit & Regression Test Suite', () => {
     });
     assert.equal(delRes.status, 200);
     assert.equal(delRes.data.deleted, true);
+  });
+
+  test('SEC-13 (Self-pair & already-paired guard): creator cannot preview/join own invite code, and paired user cannot join another pair', async () => {
+    const soloId = 3997;
+    await apiCall('/api/auth', {
+      method: 'POST',
+      body: JSON.stringify({ devUserId: soloId, devUsername: 'solo_u', devName: 'Solo' }),
+    });
+    const soloPair = await apiCall('/api/pair/create', {
+      method: 'POST',
+      body: JSON.stringify({ userId: soloId }),
+    });
+    const soloCode = soloPair.data.inviteCode;
+
+    // 1. Creator inspecting own code via /info/:code?userId=... must be rejected
+    const selfInfo = await apiCall(`/api/pair/info/${soloCode}?userId=${soloId}`, { method: 'GET' });
+    assert.equal(selfInfo.status, 400, 'Creator must not preview own invite code as a joinable invite');
+
+    // 2. Creator joining own code via /join must be rejected
+    const selfJoin = await apiCall('/api/pair/join', {
+      method: 'POST',
+      body: JSON.stringify({ userId: soloId, inviteCode: soloCode }),
+    });
+    assert.equal(selfJoin.status, 400, 'Creator must not join own pair');
+
+    // 3. Already-paired user (user1Id) cannot join soloCode without unlinking first
+    const hijackJoin = await apiCall('/api/pair/join', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id, inviteCode: soloCode }),
+    });
+    assert.equal(hijackJoin.status, 400, 'Already-paired user must not join another pair');
+
+    await apiCall('/api/auth/delete-account', {
+      method: 'POST',
+      body: JSON.stringify({ userId: soloId }),
+    });
   });
 
   test('Cleanup: unlink test security pair', async () => {

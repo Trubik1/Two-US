@@ -15,10 +15,18 @@ function generateInviteCode(): string {
 pairRouter.get('/info/:code', (req: Request, res: Response) => {
   try {
     const rawCode = String(req.params.code || '').trim().toUpperCase().replace(/^PAIR_/, '');
+    const callerId = Number(req.query.userId || 0);
     const pair = db.prepare('SELECT * FROM pairs WHERE UPPER(invite_code) = ?').get(rawCode) as any;
 
     if (!pair) {
       return res.status(404).json({ ok: false, error: 'Код пары не найден' });
+    }
+
+    if (callerId && pair.user1_id === callerId) {
+      return res.status(400).json({ ok: false, error: 'Это ваш собственный код приглашения — отправьте его партнёру' });
+    }
+    if (pair.user2_id && (!callerId || pair.user2_id !== callerId)) {
+      return res.status(400).json({ ok: false, error: 'К этой паре уже подключён другой партнёр' });
     }
 
     const inviter = db.prepare('SELECT first_name, photo_url FROM users WHERE id = ?').get(pair.user1_id) as any;
@@ -163,6 +171,17 @@ pairRouter.post('/join', async (req: Request, res: Response) => {
       return res.status(400).json({ ok: false, error: 'К этой паре уже подключен другой партнер' });
     }
 
+    const joiningUser = db.prepare('SELECT pair_id FROM users WHERE id = ?').get(Number(userId)) as any;
+    if (joiningUser?.pair_id && joiningUser.pair_id !== pair.id) {
+      const existingPair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(joiningUser.pair_id) as any;
+      if (existingPair) {
+        if (existingPair.user2_id) {
+          return res.status(400).json({ ok: false, error: 'Вы уже состоите в паре. Сначала разорвите текущую связь в настройках' });
+        }
+        db.prepare('DELETE FROM pairs WHERE id = ?').run(existingPair.id);
+      }
+    }
+
     const finalStartDate = relationshipStartDate || pair.relationship_start_date || null;
     if (finalStartDate && !/^\d{4}-\d{2}-\d{2}$/.test(String(finalStartDate))) {
       return res.status(400).json({ ok: false, error: 'Некорректный формат даты (YYYY-MM-DD)' });
@@ -266,6 +285,9 @@ pairRouter.post('/unlink', (req: Request, res: Response) => {
           '⚠️ Ваш партнер отключил совместное пространство пары.'
         );
       }
+      db.prepare('DELETE FROM answers WHERE pair_id = ?').run(pairId);
+      db.prepare('DELETE FROM custom_questions WHERE pair_id = ?').run(pairId);
+      db.prepare('DELETE FROM pack_spins WHERE pair_id = ?').run(pairId);
       db.prepare('DELETE FROM pairs WHERE id = ?').run(pairId);
     }
 

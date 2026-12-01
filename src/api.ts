@@ -139,7 +139,7 @@ export const api = {
     };
   },
 
-  async getPairInfo(inviteCode: string): Promise<{
+  async getPairInfo(inviteCode: string, userId?: number): Promise<{
     ok: boolean;
     inviteCode?: string;
     relationshipStartDate?: string | null;
@@ -150,17 +150,15 @@ export const api = {
       if (isServerlessEnvironment()) {
         return await callServerless('pair', { action: 'info', inviteCode });
       }
-      const res = await fetch(`${API_BASE}/pair/info/${inviteCode}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.ok) return data;
-      }
-    } catch {}
-
-    return {
-      ok: false,
-      error: 'Пригласительный код не найден',
-    };
+      const res = await fetch(`${API_BASE}/pair/info/${inviteCode}${userId ? `?userId=${userId}` : ''}`);
+      const data = await res.json();
+      return data;
+    } catch (e: any) {
+      return {
+        ok: false,
+        error: e?.message || 'Пригласительный код не найден',
+      };
+    }
   },
 
   async joinPair(userId: number, inviteCode: string, relationshipStartDate?: string): Promise<{

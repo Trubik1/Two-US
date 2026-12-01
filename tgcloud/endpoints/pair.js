@@ -1,6 +1,6 @@
 import { EndpointError } from 'sdk';
 import { db, eq, and, sql } from 'sdk/db';
-import { users, pairs } from '../schema.js';
+import { users, pairs, answers, customQuestions, packSpins } from '../schema.js';
 import {
   APP_URL,
   BOT_USERNAME,
@@ -25,6 +25,13 @@ export default async function (input, ctx) {
 
     const pair = await db.select().from(pairs).where(sql`UPPER(${pairs.invite_code}) = ${rawCode}`).get();
     if (!pair) throw new EndpointError('Код пары не найден', { code: 'NOT_FOUND' });
+
+    if (pair.user1_id === userId) {
+      throw new EndpointError('Это ваш собственный код приглашения — отправьте его партнёру', { code: 'SELF_PAIR' });
+    }
+    if (pair.user2_id && pair.user2_id !== userId) {
+      throw new EndpointError('К этой паре уже подключён другой партнёр', { code: 'ALREADY_PAIRED' });
+    }
 
     const inviter = await db.select().from(users).where(eq(users.id, pair.user1_id)).get();
 
@@ -144,6 +151,17 @@ export default async function (input, ctx) {
       throw new EndpointError('К этой паре уже подключен другой партнер', { code: 'ALREADY_PAIRED' });
     }
 
+    const joiningUser = await db.select().from(users).where(eq(users.id, userId)).get();
+    if (joiningUser?.pair_id && joiningUser.pair_id !== pair.id) {
+      const existingPair = await db.select().from(pairs).where(eq(pairs.id, joiningUser.pair_id)).get();
+      if (existingPair) {
+        if (existingPair.user2_id) {
+          throw new EndpointError('Вы уже состоите в паре. Сначала разорвите текущую связь в настройках', { code: 'USER_ALREADY_PAIRED' });
+        }
+        await db.delete(pairs).where(eq(pairs.id, existingPair.id)).run();
+      }
+    }
+
     const finalStartDate = input?.relationshipStartDate || pair.relationship_start_date || null;
     if (finalStartDate && !isValidDateStr(finalStartDate)) {
       throw new EndpointError('Некорректный формат даты (YYYY-MM-DD)', { code: 'BAD_DATE' });
@@ -219,6 +237,9 @@ export default async function (input, ctx) {
         await db.update(users).set({ pair_id: null }).where(eq(users.id, otherId)).run();
         await sendTelegramNotification(otherId, '⚠️ Ваш партнер отключил совместное пространство пары.');
       }
+      await db.delete(answers).where(eq(answers.pair_id, pair.id)).run();
+      await db.delete(customQuestions).where(eq(customQuestions.pair_id, pair.id)).run();
+      await db.delete(packSpins).where(eq(packSpins.pair_id, pair.id)).run();
       await db.delete(pairs).where(eq(pairs.id, pair.id)).run();
     }
 

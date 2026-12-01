@@ -102,13 +102,20 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({ user, pair, onPa
   };
 
   const fetchInvitePreview = async (targetCode: string) => {
+    const normalized = targetCode.trim().toUpperCase().replace(/^PAIR_/, '');
+    if (inviteCode && normalized === inviteCode.toUpperCase()) {
+      setError('Это ваш собственный код приглашения — отправьте его партнёру');
+      setInvitePreview(null);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
-      const res = await api.getPairInfo(targetCode);
+      const res = await api.getPairInfo(normalized, user.id);
       if (res.ok && res.inviter) {
         setInvitePreview({
-          code: targetCode,
+          code: normalized,
           inviterName: res.inviter.first_name,
           inviterPhoto: res.inviter.photo_url,
           suggestedDate: res.relationshipStartDate || startDate,
@@ -117,15 +124,12 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({ user, pair, onPa
           setStartDate(res.relationshipStartDate);
         }
       } else {
+        setInvitePreview(null);
         setError(res.error || 'Код приглашения не найден');
       }
-    } catch {
-      // Fallback preview
-      setInvitePreview({
-        code: targetCode,
-        inviterName: 'Партнёр',
-        suggestedDate: startDate,
-      });
+    } catch (err: any) {
+      setInvitePreview(null);
+      setError(err?.message || 'Не удалось проверить пригласительный код');
     } finally {
       setLoading(false);
     }
@@ -149,7 +153,7 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({ user, pair, onPa
   const handleDateChange = async (newDate: string) => {
     setStartDate(newDate);
     if (pair?.id) {
-      await api.updateRelationshipDate(pair.id, newDate);
+      await api.updateRelationshipDate(pair.id, newDate, user.id);
     }
   };
 
