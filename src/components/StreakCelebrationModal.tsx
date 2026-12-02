@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import lottie, { AnimationItem } from 'lottie-web';
 import { X } from 'lucide-react';
 import { tg } from '../utils/telegram.js';
+import flameData from '../assets/lottie/emoji_5424972470023104089.json';
 import heartOnFireData from '../assets/lottie/emoji_4981422895193393494.json';
 
 interface StreakCelebrationModalProps {
@@ -33,57 +34,79 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
   streak,
   partnerName,
 }) => {
-  const [phase, setPhase] = useState<'dormant' | 'ignited' | 'revealed' | 'extended'>('dormant');
-  const lottieContainerRef = useRef<HTMLDivElement | null>(null);
-  const animRef = useRef<AnimationItem | null>(null);
+  const [phase, setPhase] = useState<'dormant' | 'flame' | 'heart' | 'extended'>('dormant');
+  const flameContainerRef = useRef<HTMLDivElement | null>(null);
+  const heartContainerRef = useRef<HTMLDivElement | null>(null);
+  const flameAnimRef = useRef<AnimationItem | null>(null);
+  const heartAnimRef = useRef<AnimationItem | null>(null);
 
   useEffect(() => {
     if (!isOpen || streak < 1) return;
 
     setPhase('dormant');
 
-    if (lottieContainerRef.current) {
-      animRef.current?.destroy();
-      animRef.current = lottie.loadAnimation({
-        container: lottieContainerRef.current,
+    if (flameContainerRef.current) {
+      flameAnimRef.current?.destroy();
+      flameAnimRef.current = lottie.loadAnimation({
+        container: flameContainerRef.current,
+        renderer: 'svg',
+        loop: true,
+        autoplay: false,
+        animationData: flameData,
+      });
+      flameAnimRef.current.goToAndStop(20, true);
+    }
+
+    if (heartContainerRef.current) {
+      heartAnimRef.current?.destroy();
+      heartAnimRef.current = lottie.loadAnimation({
+        container: heartContainerRef.current,
         renderer: 'svg',
         loop: true,
         autoplay: false,
         animationData: heartOnFireData,
       });
-      animRef.current.goToAndStop(18, true);
+      heartAnimRef.current.goToAndStop(0, true);
     }
 
-    const tIgnite = window.setTimeout(() => {
-      setPhase('ignited');
+    // Phase 1 -> 2 (550ms): Grey flame ignites into vivid 🔥
+    const tFlame = window.setTimeout(() => {
+      setPhase('flame');
       tg.haptic.impact('medium');
-      animRef.current?.goToAndPlay(0, true);
-    }, 520);
+      flameAnimRef.current?.setSpeed(1.2);
+      flameAnimRef.current?.goToAndPlay(0, true);
+    }, 550);
 
-    const tReveal = window.setTimeout(() => {
-      setPhase('revealed');
+    // Phase 2 -> 3 (1350ms): 🔥 blooms into ❤️‍🔥 burning heart + counter pops
+    const tHeart = window.setTimeout(() => {
+      setPhase('heart');
       tg.haptic.impact('heavy');
-    }, 1150);
+      heartAnimRef.current?.goToAndPlay(0, true);
+    }, 1350);
 
+    // Phase 3 -> 4 (2100ms): Week capsule extends onto Today
     const tExtend = window.setTimeout(() => {
       setPhase('extended');
       tg.haptic.notification('success');
-    }, 1850);
+    }, 2100);
 
     return () => {
-      window.clearTimeout(tIgnite);
-      window.clearTimeout(tReveal);
+      window.clearTimeout(tFlame);
+      window.clearTimeout(tHeart);
       window.clearTimeout(tExtend);
-      animRef.current?.destroy();
-      animRef.current = null;
+      flameAnimRef.current?.destroy();
+      heartAnimRef.current?.destroy();
+      flameAnimRef.current = null;
+      heartAnimRef.current = null;
     };
   }, [isOpen, streak]);
 
   if (!isOpen || streak < 1) return null;
 
   const prevStreak = Math.max(0, streak - 1);
-  const isIgnited = phase !== 'dormant';
-  const isRevealed = phase === 'revealed' || phase === 'extended';
+  const isDormant = phase === 'dormant';
+  const isFlame = phase === 'flame';
+  const isHeart = phase === 'heart' || phase === 'extended';
   const isExtended = phase === 'extended';
 
   const todayIdx = getMoscowDayIndex();
@@ -122,22 +145,44 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
 
       {/* Center Stage */}
       <div className="w-full max-w-sm flex flex-col items-center text-center">
-        {/* Real 60FPS Telegram TGS Lottie ❤️‍🔥 Sticker */}
+        {/* Layered 60FPS TGS Lottie Morph: Grey 🔥 -> Lit 🔥 -> ❤️‍🔥 Heart on Fire */}
         <div className="relative w-44 h-44 flex items-center justify-center">
+          {/* Warm Glow Halo */}
           <div
             className="absolute w-36 h-36 rounded-full pointer-events-none transition-all duration-700"
             style={{
-              background: 'radial-gradient(circle, rgba(255,107,0,0.28) 0%, rgba(255,59,92,0.12) 48%, transparent 72%)',
-              opacity: isIgnited ? 1 : 0,
+              background: isHeart
+                ? 'radial-gradient(circle, rgba(255,68,92,0.30) 0%, rgba(255,150,0,0.14) 48%, transparent 72%)'
+                : 'radial-gradient(circle, rgba(255,150,0,0.28) 0%, rgba(255,75,75,0.08) 48%, transparent 72%)',
+              opacity: isDormant ? 0 : 1,
             }}
           />
 
+          {/* Layer 1: 🔥 Flame (Dormant Grey -> Lit Color -> Blooms Out) */}
           <div
-            ref={lottieContainerRef}
-            className="w-40 h-40 transition-all duration-700"
+            ref={flameContainerRef}
+            className="absolute w-36 h-36 transition-all"
             style={{
-              filter: isIgnited ? 'grayscale(0) brightness(1)' : 'grayscale(1) brightness(0.5)',
-              transform: isIgnited ? 'scale(1)' : 'scale(0.88)',
+              filter: isDormant ? 'grayscale(1) brightness(0.5)' : 'grayscale(0) brightness(1)',
+              opacity: isHeart ? 0 : 1,
+              transform: isDormant
+                ? 'scale(0.88)'
+                : isFlame
+                  ? 'scale(1.06)'
+                  : 'scale(1.26)',
+              transitionDuration: isHeart ? '420ms' : '550ms',
+              transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+            }}
+          />
+
+          {/* Layer 2: ❤️‍🔥 Heart on Fire (Blooms out from inside the flame) */}
+          <div
+            ref={heartContainerRef}
+            className="absolute w-40 h-40 transition-all"
+            style={{
+              opacity: isHeart ? 1 : 0,
+              transform: isHeart ? 'scale(1)' : 'scale(0.58)',
+              transitionDuration: '520ms',
               transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
             }}
           />
@@ -146,20 +191,20 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
         {/* Big Counter */}
         <div className="mt-1 flex flex-col items-center">
           <div
-            key={isRevealed ? 'lit' : 'dim'}
+            key={isHeart ? 'lit' : 'dim'}
             className={`text-[72px] leading-none font-black tracking-tight tabular-nums ${
-              isRevealed ? 'text-[#FF9600] animate-duo-num-pop' : 'text-[#37464F]'
+              isHeart ? 'text-[#FF9600] animate-duo-num-pop' : 'text-[#37464F]'
             }`}
           >
-            {isRevealed ? streak : prevStreak}
+            {isHeart ? streak : prevStreak}
           </div>
 
           <div
             className="mt-1.5 text-xl font-extrabold tracking-tight transition-all duration-400"
             style={{
               color: '#FF7B3B',
-              opacity: isRevealed ? 1 : 0,
-              transform: isRevealed ? 'translateY(0)' : 'translateY(8px)',
+              opacity: isHeart ? 1 : 0,
+              transform: isHeart ? 'translateY(0)' : 'translateY(8px)',
             }}
           >
             {pluralDays(streak)}
@@ -170,8 +215,8 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
         <div
           className="mt-7 flex flex-col items-center transition-all duration-400"
           style={{
-            opacity: isRevealed ? 1 : 0,
-            transform: isRevealed ? 'translateY(0)' : 'translateY(14px)',
+            opacity: isHeart ? 1 : 0,
+            transform: isHeart ? 'translateY(0)' : 'translateY(14px)',
           }}
         >
           <div style={{ width: `${7 * colW}px` }}>
@@ -239,8 +284,8 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
         <p
           className="mt-6 text-sm text-neutral-300 leading-relaxed max-w-[260px] transition-all duration-400"
           style={{
-            opacity: isRevealed ? 1 : 0,
-            transform: isRevealed ? 'translateY(0)' : 'translateY(10px)',
+            opacity: isHeart ? 1 : 0,
+            transform: isHeart ? 'translateY(0)' : 'translateY(10px)',
           }}
         >
           {partnerName
@@ -253,8 +298,8 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
       <div
         className="w-full max-w-sm transition-all duration-400"
         style={{
-          opacity: isRevealed ? 1 : 0,
-          transform: isRevealed ? 'translateY(0)' : 'translateY(12px)',
+          opacity: isHeart ? 1 : 0,
+          transform: isHeart ? 'translateY(0)' : 'translateY(12px)',
         }}
       >
         <button
