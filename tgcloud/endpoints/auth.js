@@ -97,5 +97,6 @@ export default async function (input, ctx) {
     pair,
     partner,
     isAdmin: adminFlag,
+    startParam: ctx.initData?.start_param || null,
   };
 }

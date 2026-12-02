@@ -32,7 +32,7 @@ export const PairInviteModal: React.FC<PairInviteModalProps> = ({
 
   const inviteCode = pair?.invite_code || '';
   const botUsername = 'two_us_bot';
-  const inviteUrl = `https://t.me/${botUsername}?startapp=pair_${inviteCode}`;
+  const inviteUrl = `https://t.me/${botUsername}?start=pair_${inviteCode}`;
 
   const handleCopy = () => {
     tg.haptic.impact('light');

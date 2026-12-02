@@ -10,10 +10,51 @@ import { formatRelationshipDuration } from '../utils/date.js';
 interface OnboardingViewProps {
   user: User;
   pair: Pair | null;
+  initialStartParam?: string | null;
   onPairJoined: () => void;
 }
 
-export const OnboardingView: React.FC<OnboardingViewProps> = ({ user, pair, onPairJoined }) => {
+function extractIncomingStartParam(fallback?: string | null): string | null {
+  if (fallback && fallback.startsWith('pair_')) return fallback;
+  try {
+    const tgApp = window.Telegram?.WebApp;
+    if (tgApp?.initDataUnsafe?.start_param) {
+      return tgApp.initDataUnsafe.start_param;
+    }
+    if (tgApp?.initData) {
+      const initParams = new URLSearchParams(tgApp.initData);
+      const sp = initParams.get('start_param');
+      if (sp) return sp;
+    }
+    const searchParams = new URLSearchParams(window.location.search);
+    const fromSearch =
+      searchParams.get('tgWebAppStartParam') ||
+      searchParams.get('startapp') ||
+      searchParams.get('start') ||
+      searchParams.get('code');
+    if (fromSearch) return fromSearch;
+
+    if (window.location.hash) {
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const fromHash =
+        hashParams.get('tgWebAppStartParam') ||
+        hashParams.get('startapp') ||
+        hashParams.get('start') ||
+        hashParams.get('code');
+      if (fromHash) return fromHash;
+
+      const nestedData = hashParams.get('tgWebAppData');
+      if (nestedData) {
+        const nestedParams = new URLSearchParams(nestedData);
+        const sp = nestedParams.get('start_param');
+        if (sp) return sp;
+      }
+    }
+  } catch {}
+  return null;
+}
+
+export const OnboardingView: React.FC<OnboardingViewProps> = ({ user, pair, initialStartParam, onPairJoined }) => {
   const [activeMode, setActiveMode] = useState<'create' | 'join'>('create');
   const [copied, setCopied] = useState(false);
   const [code, setCode] = useState('');
@@ -36,28 +77,20 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({ user, pair, onPa
 
   const inviteCode = pair?.invite_code || '';
   const botUsername = 'two_us_bot';
-  const inviteUrl = `https://t.me/${botUsername}?startapp=pair_${inviteCode}`;
+  const inviteUrl = `https://t.me/${botUsername}?start=pair_${inviteCode}`;
 
-  // Check URL parameters and Telegram initData for start_param (pair_CODE)
+  // Check URL parameters, hash, Telegram initData, and backend startParam for pair_CODE
   useEffect(() => {
-    try {
-      const urlParams = new URLSearchParams(window.location.search);
-      const tgStartParam = window.Telegram?.WebApp?.initDataUnsafe?.start_param;
-      const startParam =
-        tgStartParam ||
-        urlParams.get('tgWebAppStartParam') ||
-        urlParams.get('startapp') ||
-        urlParams.get('start') ||
-        urlParams.get('code');
-
-      if (startParam && startParam.startsWith('pair_')) {
-        const incomingCode = startParam.replace('pair_', '').trim().toUpperCase();
+    const startParam = extractIncomingStartParam(initialStartParam);
+    if (startParam && startParam.toUpperCase().startsWith('PAIR_')) {
+      const incomingCode = startParam.replace(/^pair_/i, '').trim().toUpperCase();
+      if (incomingCode) {
         setCode(incomingCode);
         setActiveMode('join');
         fetchInvitePreview(incomingCode);
       }
-    } catch {}
-  }, []);
+    }
+  }, [initialStartParam]);
 
   // Live polling for partner confirmation when creator is waiting
   useEffect(() => {

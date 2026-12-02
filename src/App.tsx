@@ -23,6 +23,7 @@ export const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [pair, setPair] = useState<Pair | null>(null);
   const [partner, setPartner] = useState<User | null>(null);
+  const [authStartParam, setAuthStartParam] = useState<string | null>(null);
 
   // Tab & UI state
   const [currentTab, setCurrentTab] = useState<NavTab>('today');
@@ -185,6 +186,9 @@ export const App: React.FC = () => {
         setUser(authRes.user);
         setPair(authRes.pair);
         setPartner(authRes.partner);
+        if ((authRes as any).startParam) {
+          setAuthStartParam((authRes as any).startParam);
+        }
 
         if (!authRes.pair) {
           const pairRes = await api.createPair(authRes.user.id);
@@ -444,6 +448,7 @@ export const App: React.FC = () => {
             <OnboardingView
               user={user}
               pair={pair}
+              initialStartParam={authStartParam}
               onPairJoined={() => {
                 initAuth(user.id, user.first_name);
               }}
