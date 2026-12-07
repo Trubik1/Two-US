@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import lottie, { AnimationItem } from 'lottie-web';
 import { X } from 'lucide-react';
 import { tg } from '../utils/telegram.js';
-import mergedStreakData from '../assets/lottie/streak_merged.json';
+import heartIgniteData from '../assets/lottie/streak_heart_ignite.json';
 
 interface StreakCelebrationModalProps {
   isOpen: boolean;
@@ -33,7 +33,7 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
   streak,
   partnerName,
 }) => {
-  const [phase, setPhase] = useState<'dormant' | 'playing' | 'revealed' | 'extended'>('dormant');
+  const [phase, setPhase] = useState<'dormant' | 'igniting' | 'revealed' | 'extended'>('dormant');
   const containerRef = useRef<HTMLDivElement | null>(null);
   const animRef = useRef<AnimationItem | null>(null);
 
@@ -49,35 +49,35 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
         renderer: 'svg',
         loop: false,
         autoplay: false,
-        animationData: mergedStreakData,
+        animationData: heartIgniteData,
       });
-      anim.goToAndStop(15, true);
+      // Frame 10 has only the plain Heart (no flames yet)
+      anim.goToAndStop(10, true);
       anim.addEventListener('complete', () => {
-        // Loop only the settled ❤️‍🔥 burning heart portion (frames 108..242)
         anim.loop = true;
-        anim.playSegments([108, 242], true);
+        anim.playSegments([78, 210], true);
       });
       animRef.current = anim;
     }
 
-    const tPlay = window.setTimeout(() => {
-      setPhase('playing');
+    const tIgnite = window.setTimeout(() => {
+      setPhase('igniting');
       tg.haptic.impact('medium');
       animRef.current?.goToAndPlay(0, true);
-    }, 500);
+    }, 480);
 
     const tReveal = window.setTimeout(() => {
       setPhase('revealed');
       tg.haptic.impact('heavy');
-    }, 1850);
+    }, 1550);
 
     const tExtend = window.setTimeout(() => {
       setPhase('extended');
       tg.haptic.notification('success');
-    }, 2450);
+    }, 2150);
 
     return () => {
-      window.clearTimeout(tPlay);
+      window.clearTimeout(tIgnite);
       window.clearTimeout(tReveal);
       window.clearTimeout(tExtend);
       animRef.current?.destroy();
@@ -132,19 +132,18 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
           <div
             className="absolute w-36 h-36 rounded-full pointer-events-none transition-all duration-700"
             style={{
-              background: isRevealed
-                ? 'radial-gradient(circle, rgba(255,68,92,0.28) 0%, rgba(255,150,0,0.14) 48%, transparent 72%)'
-                : 'radial-gradient(circle, rgba(255,150,0,0.26) 0%, rgba(255,75,75,0.08) 48%, transparent 72%)',
+              background: 'radial-gradient(circle, rgba(255,68,92,0.28) 0%, rgba(255,150,0,0.14) 48%, transparent 72%)',
               opacity: isDormant ? 0 : 1,
             }}
           />
 
           <div
             ref={containerRef}
-            className="w-40 h-40 transition-all duration-500"
+            className="w-40 h-40 transition-all duration-700"
             style={{
-              filter: isDormant ? 'grayscale(1) brightness(0.5)' : 'grayscale(0) brightness(1)',
-              transform: isDormant ? 'scale(0.9)' : 'scale(1)',
+              filter: isDormant ? 'grayscale(1) brightness(0.55)' : 'grayscale(0) brightness(1)',
+              transform: isDormant ? 'scale(0.92)' : 'scale(1)',
+              transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           />
         </div>
