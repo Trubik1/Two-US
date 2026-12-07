@@ -30,11 +30,24 @@ export function toMoscowDateStr(isoOrDate) {
   return new Date(d.getTime() + 3 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
-export function computeStreak(pairAnswers, userId, partnerId, nowMs = Date.now()) {
-  if (!pairAnswers?.length || !userId || !partnerId) return 0;
+export function computeStreak(pairAnswers, userId, partnerId, nowMs = Date.now(), recoveryDays = []) {
+  return computeStreakStatus(pairAnswers, userId, partnerId, recoveryDays.map((d) => ({ recovered_day: d })), nowMs).streak;
+}
+
+export function computeStreakStatus(pairAnswers, userId, partnerId, recoveries = [], nowMs = Date.now()) {
+  const today = toMoscowDateStr(nowMs);
+  const currentMonthKey = today.slice(0, 7);
+  const recoveriesUsedThisMonth = recoveries.filter((r) =>
+    (r.month_key || String(r.recovered_day || '').slice(0, 7)) === currentMonthKey
+  ).length;
+  const recoveriesLeft = Math.max(0, 3 - recoveriesUsedThisMonth);
+
+  if (!userId || !partnerId) {
+    return { streak: 0, recoverableStreak: 0, missedDays: [], recoveriesLeft, frozenDays: [] };
+  }
 
   const byQuestion = new Map();
-  for (const a of pairAnswers) {
+  for (const a of (pairAnswers || [])) {
     if (!byQuestion.has(a.question_id)) byQuestion.set(a.question_id, []);
     byQuestion.get(a.question_id).push(a);
   }
@@ -50,21 +63,73 @@ export function computeStreak(pairAnswers, userId, partnerId, nowMs = Date.now()
     }
   }
 
-  if (completedDays.size === 0) return 0;
+  const frozenSet = new Set(recoveries.map((r) => r.recovered_day).filter(Boolean));
+  const activeDays = new Set([...completedDays, ...frozenSet]);
 
-  const today = toMoscowDateStr(nowMs);
+  if (activeDays.size === 0) {
+    return { streak: 0, recoverableStreak: 0, missedDays: [], recoveriesLeft, frozenDays: Array.from(frozenSet) };
+  }
+
   const yesterday = toMoscowDateStr(nowMs - 24 * 3600 * 1000);
-  let cursorMs = completedDays.has(today) ? nowMs : completedDays.has(yesterday) ? nowMs - 24 * 3600 * 1000 : 0;
-  if (!cursorMs) return 0;
+  const cursorMs = activeDays.has(today) ? nowMs : activeDays.has(yesterday) ? nowMs - 24 * 3600 * 1000 : 0;
 
-  let streak = 0;
+  if (cursorMs) {
+    let streak = 0;
+    for (let i = 0; i < 365; i++) {
+      const dStr = toMoscowDateStr(cursorMs - i * 24 * 3600 * 1000);
+      if (activeDays.has(dStr)) {
+        streak += 1;
+      } else {
+        break;
+      }
+    }
+    return {
+      streak,
+      recoverableStreak: 0,
+      missedDays: [],
+      recoveriesLeft,
+      frozenDays: Array.from(frozenSet),
+    };
+  }
+
+  // Streak is broken (neither today nor yesterday is active). Check if recoverable within remaining monthly freezes (max 3).
+  const missedDays = [];
+  let foundGapEndMs = 0;
+  for (let gap = 1; gap <= recoveriesLeft; gap++) {
+    const dayStr = toMoscowDateStr(nowMs - gap * 24 * 3600 * 1000);
+    missedDays.push(dayStr);
+    const nextDayStr = toMoscowDateStr(nowMs - (gap + 1) * 24 * 3600 * 1000);
+    if (activeDays.has(nextDayStr)) {
+      foundGapEndMs = nowMs - (gap + 1) * 24 * 3600 * 1000;
+      break;
+    }
+  }
+
+  if (!foundGapEndMs) {
+    return {
+      streak: 0,
+      recoverableStreak: 0,
+      missedDays: [],
+      recoveriesLeft,
+      frozenDays: Array.from(frozenSet),
+    };
+  }
+
+  let priorStreak = 0;
   for (let i = 0; i < 365; i++) {
-    const dStr = toMoscowDateStr(cursorMs - i * 24 * 3600 * 1000);
-    if (completedDays.has(dStr)) {
-      streak += 1;
+    const dStr = toMoscowDateStr(foundGapEndMs - i * 24 * 3600 * 1000);
+    if (activeDays.has(dStr)) {
+      priorStreak += 1;
     } else {
       break;
     }
   }
-  return streak;
+
+  return {
+    streak: 0,
+    recoverableStreak: priorStreak + missedDays.length,
+    missedDays,
+    recoveriesLeft,
+    frozenDays: Array.from(frozenSet),
+  };
 }

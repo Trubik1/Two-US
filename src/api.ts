@@ -565,6 +565,21 @@ export const api = {
     return { ok: false, error: 'Не удалось обновить настройки уведомлений' };
   },
 
+  async recoverStreak(userId: number): Promise<{ ok: boolean; streak?: number; recoveriesLeft?: number; frozenDays?: string[]; error?: string }> {
+    try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('questions', { action: 'recover_streak', userId });
+      }
+      const res = await fetch(`${API_BASE}/questions/recover-streak`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId }),
+      });
+      return res.json();
+    } catch {}
+    return { ok: false, error: 'Не удалось восстановить серию' };
+  },
+
   async deleteAccount(userId: number): Promise<{ ok: boolean; deleted?: boolean; error?: string }> {
     try {
       if (isServerlessEnvironment()) {

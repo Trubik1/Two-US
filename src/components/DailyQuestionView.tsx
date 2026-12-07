@@ -19,9 +19,14 @@ interface DailyQuestionViewProps {
   isRevealed: boolean;
   partnerReaction?: string | null;
   myReaction?: string | null;
+  streak?: number;
+  recoverableStreak?: number;
+  missedDaysCount?: number;
+  recoveriesLeft?: number;
   pairIndex: number;
   onAnswerSubmitted: (answer: string) => Promise<void>;
   onReact?: (reaction: string) => Promise<void>;
+  onRecoverStreak?: () => Promise<void>;
   onTriggerMarathon: () => void;
   onOpenStore: () => void;
 }
@@ -47,13 +52,19 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
   isRevealed,
   partnerReaction,
   myReaction,
+  streak = 0,
+  recoverableStreak = 0,
+  missedDaysCount = 0,
+  recoveriesLeft = 3,
   pairIndex,
   onAnswerSubmitted,
   onReact,
+  onRecoverStreak,
   onTriggerMarathon,
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [marathonLoading, setMarathonLoading] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const [countdown, setCountdown] = useState(getCountdownToMidnight);
 
   useEffect(() => {
@@ -113,6 +124,37 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
 
   return (
     <div className="w-full max-w-lg mx-auto px-4 pb-32 pt-2 flex flex-col gap-4 animate-fadeIn">
+      {/* 0. Streak Recovery Banner (when streak broke but monthly freezes remain) */}
+      {streak === 0 && recoverableStreak >= 1 && missedDaysCount >= 1 && recoveriesLeft >= missedDaysCount && onRecoverStreak && (
+        <div className="liquid-glass p-4 border border-sky-400/25 bg-sky-500/[0.06] flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-white flex items-center gap-1.5">
+              <span>🧊</span>
+              <span>Спасти серию ({recoverableStreak} дн.)</span>
+            </div>
+            <div className="text-[11px] text-neutral-300 mt-0.5 leading-snug">
+              Спишется {missedDaysCount} из {recoveriesLeft} восстановлений в этом месяце
+            </div>
+          </div>
+          <button
+            disabled={recovering}
+            onClick={async () => {
+              setRecovering(true);
+              tg.haptic.impact('medium');
+              try {
+                await onRecoverStreak();
+                tg.haptic.notification('success');
+              } finally {
+                setRecovering(false);
+              }
+            }}
+            className="shrink-0 px-3.5 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-black text-xs font-bold transition-colors disabled:opacity-50"
+          >
+            {recovering ? '...' : 'Восстановить'}
+          </button>
+        </div>
+      )}
+
       {/* 1. Next Question Lock Card AT THE VERY TOP when both answered */}
       {isRevealed && (
         <div className="liquid-glass p-5 flex items-center justify-between gap-4 border border-white/12">

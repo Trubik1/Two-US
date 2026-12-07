@@ -11,9 +11,11 @@ interface HeaderProps {
   daysTogether: number;
   totalAnswered: number;
   streak?: number;
+  recoverableStreak?: number;
   onOpenPairModal: () => void;
   onOpenSettings: () => void;
   onOpenStreak?: () => void;
+  onRecoverStreak?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -23,9 +25,11 @@ export const Header: React.FC<HeaderProps> = ({
   daysTogether,
   totalAnswered,
   streak = 0,
+  recoverableStreak = 0,
   onOpenPairModal,
   onOpenSettings,
   onOpenStreak,
+  onRecoverStreak,
 }) => {
   const durationText = formatRelationshipDuration(pair?.relationship_start_date, daysTogether);
 
@@ -70,18 +74,31 @@ export const Header: React.FC<HeaderProps> = ({
                   <span>{durationText}</span>
                   <span className="text-neutral-600">·</span>
                   <span>{totalAnswered} в архиве</span>
-                  {streak >= 1 && (
+                  {streak >= 1 ? (
                     <>
                       <span className="text-neutral-600">·</span>
                       <button
                         onClick={onOpenStreak}
+                        aria-label="Открыть серию дней"
                         className="text-amber-300 font-semibold hover:text-amber-200 active:scale-95 transition-all inline-flex items-center gap-0.5"
                       >
                         <span>🔥</span>
                         <span>{streak} дн.</span>
                       </button>
                     </>
-                  )}
+                  ) : recoverableStreak >= 1 && onRecoverStreak ? (
+                    <>
+                      <span className="text-neutral-600">·</span>
+                      <button
+                        onClick={onRecoverStreak}
+                        aria-label="Восстановить серию"
+                        className="text-sky-300 font-semibold hover:text-sky-200 active:scale-95 transition-all inline-flex items-center gap-0.5"
+                      >
+                        <span>🧊</span>
+                        <span>Спасти {recoverableStreak} дн.</span>
+                      </button>
+                    </>
+                  ) : null}
                 </>
               ) : (
                 <span className="text-neutral-400">Ссылка для пары готова</span>

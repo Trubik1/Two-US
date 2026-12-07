@@ -109,6 +109,15 @@ export function initDatabase() {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(pair_id) REFERENCES pairs(id)
     );
+
+    CREATE TABLE IF NOT EXISTS streak_recoveries (
+      id TEXT PRIMARY KEY,
+      pair_id TEXT NOT NULL,
+      recovered_day TEXT NOT NULL,
+      month_key TEXT NOT NULL,
+      used_by_user_id INTEGER NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
   `);
 
   // Migrations for existing DBs

@@ -1,12 +1,13 @@
 import { EndpointError } from 'sdk';
 import { db, eq, and, asc } from 'sdk/db';
-import { users, pairs, questions, questionPacks, answers, customQuestions, purchases, packSpins } from '../schema.js';
+import { users, pairs, questions, questionPacks, answers, customQuestions, purchases, packSpins, streakRecoveries } from '../schema.js';
 import { ensureSeeded } from '../lib/seed.js';
 import {
   APP_URL,
   ALLOWED_REACTIONS,
   calculateDaysTogether,
   computeStreak,
+  computeStreakStatus,
   escapeHtml,
   randomId,
   sendTelegramNotification,
@@ -155,8 +156,12 @@ export default async function (input, ctx) {
       .from(answers)
       .where(eq(answers.pair_id, pair.id))
       .all();
+    const pairRecoveries = await db.select()
+      .from(streakRecoveries)
+      .where(eq(streakRecoveries.pair_id, pair.id))
+      .all();
     const totalAnswered = new Set(allPairAnswers.map((a) => a.question_id)).size;
-    const streak = computeStreak(allPairAnswers, user.id, partnerId);
+    const streakInfo = computeStreakStatus(allPairAnswers, user.id, partnerId, pairRecoveries);
 
     return {
       ok: true,
@@ -167,11 +172,66 @@ export default async function (input, ctx) {
       isRevealed,
       partnerReaction: isRevealed ? (state.partnerRow?.reaction || null) : null,
       myReaction: isRevealed ? (state.myRow?.reaction || null) : null,
-      streak,
+      streak: streakInfo.streak,
+      recoverableStreak: streakInfo.recoverableStreak,
+      missedDaysCount: streakInfo.missedDays.length,
+      recoveriesLeft: streakInfo.recoveriesLeft,
+      frozenDays: streakInfo.frozenDays,
       daysTogether: calculateDaysTogether(pair),
       totalAnswered,
       partner,
       pairIndex: activeIndex,
+    };
+  }
+
+  if (action === 'recover_streak') {
+    if (!partnerId) {
+      throw new EndpointError('Партнер еще не подключен', { code: 'NO_PARTNER' });
+    }
+    const allPairAnswers = await db.select()
+      .from(answers)
+      .where(eq(answers.pair_id, pair.id))
+      .all();
+    const pairRecoveries = await db.select()
+      .from(streakRecoveries)
+      .where(eq(streakRecoveries.pair_id, pair.id))
+      .all();
+    const status = computeStreakStatus(allPairAnswers, user.id, partnerId, pairRecoveries);
+
+    if (status.streak > 0 || !status.missedDays.length || status.recoverableStreak < 1) {
+      throw new EndpointError('Серия не требует восстановления или пропущено слишком много дней', { code: 'CANNOT_RECOVER' });
+    }
+    if (status.missedDays.length > status.recoveriesLeft) {
+      throw new EndpointError('Недостаточно восстановлений в этом месяце', { code: 'NO_RECOVERIES_LEFT' });
+    }
+
+    const todayStr = toMoscowDateStr(Date.now());
+    const monthKey = todayStr.slice(0, 7);
+    const nowIso = new Date().toISOString();
+
+    for (const dayStr of status.missedDays) {
+      await db.insert(streakRecoveries).values({
+        id: `${pair.id}_${dayStr}`,
+        pair_id: pair.id,
+        recovered_day: dayStr,
+        month_key: monthKey,
+        used_by_user_id: user.id,
+        created_at: nowIso,
+      }).onConflictDoNothing().run();
+    }
+
+    const newLeft = status.recoveriesLeft - status.missedDays.length;
+    await sendTelegramNotification(
+      partnerId,
+      `🧊 <b>${escapeHtml(user.first_name)} восстановил(а) вашу серию (${status.recoverableStreak} дн.)!</b>\n\nИспользовано заморозок: ${status.missedDays.length}. Осталось в этом месяце: ${newLeft}/3 ❄️`,
+      { inline_keyboard: [[{ text: '✨ Открыть Two Us', web_app: { url: APP_URL } }]] }
+    );
+
+    return {
+      ok: true,
+      streak: status.recoverableStreak,
+      recoveriesLeft: newLeft,
+      frozenDays: [...status.frozenDays, ...status.missedDays],
     };
   }
 

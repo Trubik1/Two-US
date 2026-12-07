@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import crypto from 'node:crypto';
 import { db } from '../db.js';
 import { sendTelegramNotification } from '../telegram.js';
-import { ALLOWED_REACTIONS, computeStreak, escapeHtml } from '../../tgcloud/lib/security.js';
+import { ALLOWED_REACTIONS, computeStreak, computeStreakStatus, escapeHtml, toMoscowDateStr } from '../../tgcloud/lib/security.js';
 
 export const questionsRouter = Router();
 
@@ -13,12 +13,6 @@ function buildReelItems(pool: any[], winningQ: any, length = 24, winIndex = 19) 
     items.push({ id: q.id, question_text: q.question_text, order_num: q.order_num });
   }
   return items;
-}
-
-function toMoscowDateStr(isoOrDate: string | number): string {
-  const d = new Date(isoOrDate);
-  if (Number.isNaN(d.getTime())) return '';
-  return new Date(d.getTime() + 3 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
 // Helper to calculate days together
@@ -140,8 +134,9 @@ questionsRouter.get('/today', (req: Request, res: Response) => {
     // Stats
     const daysTogether = calculateDaysTogether(pair.relationship_start_date || pair.created_at);
     const allPairAnswers = db.prepare('SELECT * FROM answers WHERE pair_id = ?').all(pair.id) as any[];
+    const pairRecoveries = db.prepare('SELECT * FROM streak_recoveries WHERE pair_id = ?').all(pair.id) as any[];
     const totalAnswered = new Set(allPairAnswers.map((a) => a.question_id)).size;
-    const streak = computeStreak(allPairAnswers, user.id, partnerId);
+    const streakInfo = computeStreakStatus(allPairAnswers, user.id, partnerId, pairRecoveries);
 
     res.json({
       ok: true,
@@ -152,7 +147,11 @@ questionsRouter.get('/today', (req: Request, res: Response) => {
       isRevealed,
       partnerReaction: isRevealed ? (state.partnerRow?.reaction || null) : null,
       myReaction: isRevealed ? (state.myRow?.reaction || null) : null,
-      streak,
+      streak: streakInfo.streak,
+      recoverableStreak: streakInfo.recoverableStreak,
+      missedDaysCount: streakInfo.missedDays.length,
+      recoveriesLeft: streakInfo.recoveriesLeft,
+      frozenDays: streakInfo.frozenDays,
       daysTogether,
       totalAnswered,
       partner,
@@ -161,6 +160,53 @@ questionsRouter.get('/today', (req: Request, res: Response) => {
 
   } catch (err: any) {
     console.error('Get today question error:', err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+questionsRouter.post('/recover-streak', async (req: Request, res: Response) => {
+  try {
+    const userId = Number(req.body?.userId);
+    if (!userId) return res.status(400).json({ ok: false, error: 'userId required' });
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+    if (!user || !user.pair_id) return res.status(400).json({ ok: false, error: 'Пользователь не в паре' });
+    const pair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(user.pair_id) as any;
+    const partnerId = pair ? (pair.user1_id === user.id ? pair.user2_id : pair.user1_id) : null;
+    if (!partnerId) return res.status(400).json({ ok: false, error: 'Партнер еще не подключен' });
+
+    const allPairAnswers = db.prepare('SELECT * FROM answers WHERE pair_id = ?').all(pair.id) as any[];
+    const pairRecoveries = db.prepare('SELECT * FROM streak_recoveries WHERE pair_id = ?').all(pair.id) as any[];
+    const status = computeStreakStatus(allPairAnswers, user.id, partnerId, pairRecoveries);
+
+    if (status.streak > 0 || !status.missedDays.length || status.recoverableStreak < 1) {
+      return res.status(400).json({ ok: false, error: 'Серия не требует восстановления' });
+    }
+    if (status.missedDays.length > status.recoveriesLeft) {
+      return res.status(400).json({ ok: false, error: 'Недостаточно восстановлений в этом месяце' });
+    }
+
+    const monthKey = toMoscowDateStr(Date.now()).slice(0, 7);
+    const stmt = db.prepare(`
+      INSERT OR IGNORE INTO streak_recoveries (id, pair_id, recovered_day, month_key, used_by_user_id)
+      VALUES (?, ?, ?, ?, ?)
+    `);
+    for (const dayStr of status.missedDays) {
+      stmt.run(`${pair.id}_${dayStr}`, pair.id, dayStr, monthKey, user.id);
+    }
+
+    const newLeft = status.recoveriesLeft - status.missedDays.length;
+    await sendTelegramNotification(
+      partnerId,
+      `🧊 <b>${escapeHtml(user.first_name)} восстановил(а) вашу серию (${status.recoverableStreak} дн.)!</b>\n\nИспользовано заморозок: ${status.missedDays.length}. Осталось в этом месяце: ${newLeft}/3 ❄️`
+    );
+
+    res.json({
+      ok: true,
+      streak: status.recoverableStreak,
+      recoveriesLeft: newLeft,
+      frozenDays: [...status.frozenDays, ...status.missedDays],
+    });
+  } catch (err: any) {
     res.status(500).json({ ok: false, error: err.message });
   }
 });

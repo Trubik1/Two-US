@@ -42,6 +42,10 @@ export interface TodayQuestionResponse {
   partnerReaction?: string | null;
   myReaction?: string | null;
   streak?: number;
+  recoverableStreak?: number;
+  missedDaysCount?: number;
+  recoveriesLeft?: number;
+  frozenDays?: string[];
   daysTogether: number;
   totalAnswered: number;
   partner: User | null;

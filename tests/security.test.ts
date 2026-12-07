@@ -246,6 +246,48 @@ describe('Security Audit & Regression Test Suite', () => {
     });
   });
 
+  test('SEC-14 (Streak recovery): detects recoverable streak and enforces 3/month freeze cap', async () => {
+    const { computeStreakStatus } = await import('../tgcloud/lib/security.js');
+    const nowMs = Date.parse('2026-12-07T12:00:00.000Z');
+    // Answered 2 days ago (Dec 5) and Dec 4, missed yesterday (Dec 6)
+    const answers = [
+      { question_id: 1, user_id: 1, created_at: '2026-12-04T10:00:00.000Z' },
+      { question_id: 1, user_id: 2, created_at: '2026-12-04T11:00:00.000Z' },
+      { question_id: 2, user_id: 1, created_at: '2026-12-05T10:00:00.000Z' },
+      { question_id: 2, user_id: 2, created_at: '2026-12-05T11:00:00.000Z' },
+    ];
+    const broken = computeStreakStatus(answers, 1, 2, [], nowMs);
+    assert.equal(broken.streak, 0);
+    assert.equal(broken.recoverableStreak, 3);
+    assert.deepEqual(broken.missedDays, ['2026-12-06']);
+    assert.equal(broken.recoveriesLeft, 3);
+
+    const recovered = computeStreakStatus(
+      answers,
+      1,
+      2,
+      [{ recovered_day: '2026-12-06', month_key: '2026-12' }],
+      nowMs
+    );
+    assert.equal(recovered.streak, 3);
+    assert.equal(recovered.recoveriesLeft, 2);
+
+    // Exhaust all 3 monthly recoveries -> cannot recover
+    const exhausted = computeStreakStatus(
+      answers,
+      1,
+      2,
+      [
+        { recovered_day: '2026-12-01', month_key: '2026-12' },
+        { recovered_day: '2026-12-02', month_key: '2026-12' },
+        { recovered_day: '2026-12-03', month_key: '2026-12' },
+      ],
+      nowMs
+    );
+    assert.equal(exhausted.recoveriesLeft, 0);
+    assert.equal(exhausted.recoverableStreak, 0);
+  });
+
   test('Cleanup: unlink test security pair', async () => {
     await apiCall('/api/pair/unlink', {
       method: 'POST',

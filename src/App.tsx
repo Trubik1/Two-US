@@ -435,9 +435,14 @@ export const App: React.FC = () => {
         daysTogether={todayData?.daysTogether || 1}
         totalAnswered={todayData?.totalAnswered || 0}
         streak={todayData?.streak || 0}
+        recoverableStreak={todayData?.recoverableStreak || 0}
         onOpenPairModal={() => setIsPairModalOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenStreak={() => setIsStreakModalOpen(true)}
+        onRecoverStreak={async () => {
+          const res = await api.recoverStreak(user.id);
+          if (res.ok) await loadTodayQuestion();
+        }}
       />
 
       {/* Content depending on pair connection and active tab */}
@@ -485,8 +490,16 @@ export const App: React.FC = () => {
                     isRevealed={todayData.isRevealed}
                     partnerReaction={todayData.partnerReaction}
                     myReaction={todayData.myReaction}
+                    streak={todayData.streak}
+                    recoverableStreak={todayData.recoverableStreak}
+                    missedDaysCount={todayData.missedDaysCount}
+                    recoveriesLeft={todayData.recoveriesLeft}
                     pairIndex={todayData.pairIndex}
                     onAnswerSubmitted={handleAnswerSubmit}
+                    onRecoverStreak={async () => {
+                      const res = await api.recoverStreak(user.id);
+                      if (res.ok) await loadTodayQuestion();
+                    }}
                     onReact={async (reaction) => {
                       const res = await api.reactToAnswer(user.id, todayData.question.id, reaction);
                       if (res.ok) {

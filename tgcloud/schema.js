@@ -92,3 +92,14 @@ export const customQuestions = table('custom_questions', {
 }, (t) => ({
   pairCustomIdx: index('idx_custom_q_pair').on(t.pair_id, t.status),
 }));
+
+export const streakRecoveries = table('streak_recoveries', {
+  id: text('id').primaryKey(),
+  pair_id: text('pair_id').notNull(),
+  recovered_day: text('recovered_day').notNull(),
+  month_key: text('month_key').notNull(),
+  used_by_user_id: integer('used_by_user_id').notNull(),
+  created_at: text('created_at').notNull(),
+}, (t) => ({
+  pairMonthIdx: index('idx_streak_recoveries_pair_month').on(t.pair_id, t.month_key),
+}));
