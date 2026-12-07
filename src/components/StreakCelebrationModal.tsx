@@ -15,6 +15,14 @@ interface StreakCelebrationModalProps {
 
 const WEEK_DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function easeOutCubic(t: number): number {
+  return 1 - Math.pow(1 - t, 3);
+}
+
 function getMoscowDayIndex(): number {
   const msk = new Date(Date.now() + 3 * 3600 * 1000);
   return (msk.getUTCDay() + 6) % 7;
@@ -34,16 +42,17 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
   streak,
   partnerName,
 }) => {
-  const [phase, setPhase] = useState<'dormant' | 'flame' | 'heart' | 'extended'>('dormant');
+  const [phase, setPhase] = useState<'morphing' | 'revealed' | 'extended'>('morphing');
   const flameContainerRef = useRef<HTMLDivElement | null>(null);
   const heartContainerRef = useRef<HTMLDivElement | null>(null);
+  const haloRef = useRef<HTMLDivElement | null>(null);
   const flameAnimRef = useRef<AnimationItem | null>(null);
   const heartAnimRef = useRef<AnimationItem | null>(null);
 
   useEffect(() => {
     if (!isOpen || streak < 1) return;
 
-    setPhase('dormant');
+    setPhase('morphing');
 
     if (flameContainerRef.current) {
       flameAnimRef.current?.destroy();
@@ -69,30 +78,112 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
       heartAnimRef.current.goToAndStop(0, true);
     }
 
-    // Phase 1 -> 2 (550ms): Grey flame ignites into vivid 🔥
-    const tFlame = window.setTimeout(() => {
-      setPhase('flame');
-      tg.haptic.impact('medium');
-      flameAnimRef.current?.setSpeed(1.2);
-      flameAnimRef.current?.goToAndPlay(0, true);
-    }, 550);
+    let rafId = 0;
+    const totalMorphMs = 2350;
+    const startTime = performance.now();
+    let startedFlame = false;
+    let startedHeart = false;
+    let triggeredReveal = false;
 
-    // Phase 2 -> 3 (1350ms): 🔥 blooms into ❤️‍🔥 burning heart + counter pops
-    const tHeart = window.setTimeout(() => {
-      setPhase('heart');
-      tg.haptic.impact('heavy');
-      heartAnimRef.current?.goToAndPlay(0, true);
-    }, 1350);
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      const u = Math.min(1, elapsed / totalMorphMs);
 
-    // Phase 3 -> 4 (2100ms): Week capsule extends onto Today
+      const flameEl = flameContainerRef.current;
+      const heartEl = heartContainerRef.current;
+      const haloEl = haloRef.current;
+
+      if (u < 0.24) {
+        // 0.00 - 0.56s: Calm dormant greyscale flame
+        if (flameEl) {
+          flameEl.style.filter = 'grayscale(1) brightness(0.5)';
+          flameEl.style.opacity = '1';
+          flameEl.style.transform = 'scale(0.9)';
+        }
+        if (heartEl) {
+          heartEl.style.opacity = '0';
+          heartEl.style.clipPath = 'circle(0% at 50% 56%)';
+          heartEl.style.transform = 'scale(0.45)';
+        }
+        if (haloEl) haloEl.style.opacity = '0';
+      } else if (u < 0.54) {
+        // 0.56 - 1.27s: Smooth color ignition of 🔥
+        if (!startedFlame) {
+          startedFlame = true;
+          tg.haptic.impact('medium');
+          flameAnimRef.current?.setSpeed(1.25);
+          flameAnimRef.current?.goToAndPlay(0, true);
+        }
+        const t = easeInOutCubic((u - 0.24) / 0.30);
+        if (flameEl) {
+          flameEl.style.filter = `grayscale(${(1 - t).toFixed(3)}) brightness(${(0.5 + 0.5 * t).toFixed(3)})`;
+          flameEl.style.opacity = '1';
+          flameEl.style.transform = `scale(${(0.9 + 0.16 * t).toFixed(3)})`;
+        }
+        if (heartEl) {
+          heartEl.style.opacity = '0';
+          heartEl.style.clipPath = 'circle(0% at 50% 56%)';
+          heartEl.style.transform = 'scale(0.45)';
+        }
+        if (haloEl) {
+          haloEl.style.opacity = (t * 0.75).toFixed(3);
+          haloEl.style.background =
+            'radial-gradient(circle, rgba(255,150,0,0.30) 0%, rgba(255,75,75,0.09) 48%, transparent 72%)';
+        }
+      } else {
+        // 1.27 - 2.35s: ❤️‍🔥 emerges smoothly from INSIDE the burning flame core (clip-path iris + scale)
+        if (!startedHeart) {
+          startedHeart = true;
+          tg.haptic.impact('heavy');
+          heartAnimRef.current?.goToAndPlay(0, true);
+        }
+        const raw = (u - 0.54) / 0.46;
+        const t = easeOutCubic(raw);
+        const radiusPct = (t * 78).toFixed(2);
+        const heartScale = (0.45 + 0.55 * t).toFixed(3);
+        // Flame stays visible until heart covers 55%, then smoothly melts away
+        const flameFade = raw < 0.45 ? 1 : Math.max(0, 1 - (raw - 0.45) / 0.55);
+        const flameScale = (1.06 + 0.14 * t).toFixed(3);
+
+        if (flameEl) {
+          flameEl.style.filter = 'grayscale(0) brightness(1)';
+          flameEl.style.opacity = flameFade.toFixed(3);
+          flameEl.style.transform = `scale(${flameScale})`;
+        }
+        if (heartEl) {
+          heartEl.style.opacity = Math.min(1, raw * 2.4).toFixed(3);
+          heartEl.style.clipPath = `circle(${radiusPct}% at 50% 56%)`;
+          heartEl.style.transform = `scale(${heartScale})`;
+        }
+        if (haloEl) {
+          haloEl.style.opacity = (0.75 + 0.25 * t).toFixed(3);
+          haloEl.style.background =
+            'radial-gradient(circle, rgba(255,68,92,0.30) 0%, rgba(255,150,0,0.14) 48%, transparent 72%)';
+        }
+
+        if (raw >= 0.85 && !triggeredReveal) {
+          triggeredReveal = true;
+          setPhase('revealed');
+        }
+      }
+
+      if (u < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else if (!triggeredReveal) {
+        triggeredReveal = true;
+        setPhase('revealed');
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+
     const tExtend = window.setTimeout(() => {
       setPhase('extended');
       tg.haptic.notification('success');
-    }, 2100);
+    }, 2850);
 
     return () => {
-      window.clearTimeout(tFlame);
-      window.clearTimeout(tHeart);
+      cancelAnimationFrame(rafId);
       window.clearTimeout(tExtend);
       flameAnimRef.current?.destroy();
       heartAnimRef.current?.destroy();
@@ -104,9 +195,7 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
   if (!isOpen || streak < 1) return null;
 
   const prevStreak = Math.max(0, streak - 1);
-  const isDormant = phase === 'dormant';
-  const isFlame = phase === 'flame';
-  const isHeart = phase === 'heart' || phase === 'extended';
+  const isRevealed = phase === 'revealed' || phase === 'extended';
   const isExtended = phase === 'extended';
 
   const todayIdx = getMoscowDayIndex();
@@ -145,45 +234,30 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
 
       {/* Center Stage */}
       <div className="w-full max-w-sm flex flex-col items-center text-center">
-        {/* Layered 60FPS TGS Lottie Morph: Grey 🔥 -> Lit 🔥 -> ❤️‍🔥 Heart on Fire */}
+        {/* Continuous 60FPS Inside-Out Morph: Grey 🔥 -> Lit 🔥 -> ❤️‍🔥 Heart on Fire */}
         <div className="relative w-44 h-44 flex items-center justify-center">
-          {/* Warm Glow Halo */}
           <div
-            className="absolute w-36 h-36 rounded-full pointer-events-none transition-all duration-700"
-            style={{
-              background: isHeart
-                ? 'radial-gradient(circle, rgba(255,68,92,0.30) 0%, rgba(255,150,0,0.14) 48%, transparent 72%)'
-                : 'radial-gradient(circle, rgba(255,150,0,0.28) 0%, rgba(255,75,75,0.08) 48%, transparent 72%)',
-              opacity: isDormant ? 0 : 1,
-            }}
+            ref={haloRef}
+            className="absolute w-36 h-36 rounded-full pointer-events-none"
+            style={{ opacity: 0 }}
           />
 
-          {/* Layer 1: 🔥 Flame (Dormant Grey -> Lit Color -> Blooms Out) */}
           <div
             ref={flameContainerRef}
-            className="absolute w-36 h-36 transition-all"
+            className="absolute w-36 h-36"
             style={{
-              filter: isDormant ? 'grayscale(1) brightness(0.5)' : 'grayscale(0) brightness(1)',
-              opacity: isHeart ? 0 : 1,
-              transform: isDormant
-                ? 'scale(0.88)'
-                : isFlame
-                  ? 'scale(1.06)'
-                  : 'scale(1.26)',
-              transitionDuration: isHeart ? '420ms' : '550ms',
-              transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+              filter: 'grayscale(1) brightness(0.5)',
+              transform: 'scale(0.9)',
             }}
           />
 
-          {/* Layer 2: ❤️‍🔥 Heart on Fire (Blooms out from inside the flame) */}
           <div
             ref={heartContainerRef}
-            className="absolute w-40 h-40 transition-all"
+            className="absolute w-40 h-40"
             style={{
-              opacity: isHeart ? 1 : 0,
-              transform: isHeart ? 'scale(1)' : 'scale(0.58)',
-              transitionDuration: '520ms',
-              transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+              opacity: 0,
+              clipPath: 'circle(0% at 50% 56%)',
+              transform: 'scale(0.45)',
             }}
           />
         </div>
@@ -191,20 +265,20 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
         {/* Big Counter */}
         <div className="mt-1 flex flex-col items-center">
           <div
-            key={isHeart ? 'lit' : 'dim'}
+            key={isRevealed ? 'lit' : 'dim'}
             className={`text-[72px] leading-none font-black tracking-tight tabular-nums ${
-              isHeart ? 'text-[#FF9600] animate-duo-num-pop' : 'text-[#37464F]'
+              isRevealed ? 'text-[#FF9600] animate-duo-num-pop' : 'text-[#37464F]'
             }`}
           >
-            {isHeart ? streak : prevStreak}
+            {isRevealed ? streak : prevStreak}
           </div>
 
           <div
             className="mt-1.5 text-xl font-extrabold tracking-tight transition-all duration-400"
             style={{
               color: '#FF7B3B',
-              opacity: isHeart ? 1 : 0,
-              transform: isHeart ? 'translateY(0)' : 'translateY(8px)',
+              opacity: isRevealed ? 1 : 0,
+              transform: isRevealed ? 'translateY(0)' : 'translateY(8px)',
             }}
           >
             {pluralDays(streak)}
@@ -215,8 +289,8 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
         <div
           className="mt-7 flex flex-col items-center transition-all duration-400"
           style={{
-            opacity: isHeart ? 1 : 0,
-            transform: isHeart ? 'translateY(0)' : 'translateY(14px)',
+            opacity: isRevealed ? 1 : 0,
+            transform: isRevealed ? 'translateY(0)' : 'translateY(14px)',
           }}
         >
           <div style={{ width: `${7 * colW}px` }}>
@@ -284,8 +358,8 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
         <p
           className="mt-6 text-sm text-neutral-300 leading-relaxed max-w-[260px] transition-all duration-400"
           style={{
-            opacity: isHeart ? 1 : 0,
-            transform: isHeart ? 'translateY(0)' : 'translateY(10px)',
+            opacity: isRevealed ? 1 : 0,
+            transform: isRevealed ? 'translateY(0)' : 'translateY(10px)',
           }}
         >
           {partnerName
@@ -298,8 +372,8 @@ export const StreakCelebrationModal: React.FC<StreakCelebrationModalProps> = ({
       <div
         className="w-full max-w-sm transition-all duration-400"
         style={{
-          opacity: isHeart ? 1 : 0,
-          transform: isHeart ? 'translateY(0)' : 'translateY(12px)',
+          opacity: isRevealed ? 1 : 0,
+          transform: isRevealed ? 'translateY(0)' : 'translateY(12px)',
         }}
       >
         <button
