@@ -1,6 +1,6 @@
 import { EndpointError } from 'sdk';
 import { db, eq, and, desc } from 'sdk/db';
-import { users, pairs, answers, purchases } from '../schema.js';
+import { users, pairs, answers, purchases, streakRecoveries } from '../schema.js';
 import { APP_URL, isAdminUser, randomId, sendTelegramNotification, EFFECTS, toMoscowDateStr } from '../lib/helpers.js';
 
 export default async function (input, ctx) {
@@ -230,6 +230,24 @@ export default async function (input, ctx) {
       sentCount,
       message: `Отправлено напоминаний: ${sentCount}`,
     };
+  }
+
+  if (action === 'recover_pair_day') {
+    const { pairId, day } = input || {};
+    if (!pairId || !day || !/^\d{4}-\d{2}-\d{2}$/.test(String(day))) {
+      throw new EndpointError('pairId and day (YYYY-MM-DD) required', { code: 'BAD_REQUEST' });
+    }
+    const dayStr = String(day);
+    await db.insert(streakRecoveries).values({
+      id: `${pairId}_${dayStr}`,
+      pair_id: String(pairId),
+      recovered_day: dayStr,
+      month_key: dayStr.slice(0, 7),
+      used_by_user_id: callerId,
+      created_at: new Date().toISOString(),
+    }).onConflictDoNothing().run();
+
+    return { ok: true, message: `День ${dayStr} восстановлен для пары ${pairId}` };
   }
 
   throw new EndpointError('Unknown admin action', { code: 'UNKNOWN_ACTION' });
