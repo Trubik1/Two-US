@@ -1,9 +1,34 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Lock, Check, Bell, Clock } from 'lucide-react';
+import lottie from 'lottie-web';
 import { User } from '../types.js';
 import { tg } from '../utils/telegram.js';
 import { Avatar } from './Avatar.js';
 import { ReactionEffectCanvas } from './ReactionEffectCanvas.js';
+import laughStickerData from '../assets/lottie/emoji_laugh.json';
+
+const LaughStickerBurst: React.FC = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!ref.current) return;
+    const anim = lottie.loadAnimation({
+      container: ref.current,
+      renderer: 'svg',
+      loop: false,
+      autoplay: true,
+      animationData: laughStickerData,
+    });
+    return () => anim.destroy();
+  }, []);
+  return (
+    <div
+      ref={ref}
+      style={{ left: '50%', top: '48%', transform: 'translate(-50%, -50%)' }}
+      className="absolute w-20 h-20 drop-shadow-[0_0_20px_rgba(250,204,21,0.5)] animate-fadeIn"
+      aria-hidden="true"
+    />
+  );
+};
 
 interface BlindRevealCardProps {
   partner: User | null;
@@ -42,7 +67,7 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
     setLocalReaction(emoji);
     setBurstKey((k) => k + 1);
     setShowBurst(true);
-    const hideDelay = emoji === '😂' ? 2750 : emoji === '🔥' ? 2350 : 1500;
+    const hideDelay = emoji === '🔥' ? 2350 : emoji === '😂' ? 2300 : 1500;
     setTimeout(() => setShowBurst(false), hideDelay);
     if (onReact) {
       await onReact(emoji);
@@ -148,8 +173,10 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
               </>
             )}
 
-            {(localReaction === '🔥' || localReaction === '😂') && (
-              <ReactionEffectCanvas reaction={localReaction} burstKey={burstKey} />
+            {localReaction === '😂' && <LaughStickerBurst />}
+
+            {localReaction === '🔥' && (
+              <ReactionEffectCanvas reaction="🔥" burstKey={burstKey} />
             )}
           </div>
         )}
