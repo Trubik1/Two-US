@@ -77,6 +77,7 @@ export interface ArchiveItem {
   pack_id: string;
   pack_title: string;
   pack_icon: string;
+  order_num?: number | null;
   question_text: string;
   my_answer: string | null;
   my_answer_date: string | null;

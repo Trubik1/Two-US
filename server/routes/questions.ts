@@ -77,12 +77,30 @@ questionsRouter.get('/today', (req: Request, res: Response) => {
 
         const shuffled = getShuffledOrderNums(pair.id, freeCount);
         const effectiveIndex = shuffled[((idxOverride - 1) % shuffled.length + shuffled.length) % shuffled.length];
-        const q = db.prepare(`
+        let q = db.prepare(`
           SELECT q.id, q.pack_id, q.question_text, q.order_num, p.title as pack_title, p.icon as pack_icon
           FROM questions q
           JOIN question_packs p ON q.pack_id = p.id
           WHERE q.pack_id = 'daily_free' AND q.order_num = ?
         `).get(effectiveIndex) as any;
+
+        if (q && effectiveIndex !== idxOverride) {
+          const shuffledAns = db.prepare('SELECT id FROM answers WHERE pair_id = ? AND question_id = ? LIMIT 1').get(pair.id, q.id);
+          if (!shuffledAns) {
+            const legacyQ = db.prepare(`
+              SELECT q.id, q.pack_id, q.question_text, q.order_num, p.title as pack_title, p.icon as pack_icon
+              FROM questions q
+              JOIN question_packs p ON q.pack_id = p.id
+              WHERE q.pack_id = 'daily_free' AND q.order_num = ?
+            `).get(idxOverride) as any;
+            if (legacyQ) {
+              const legacyAns = db.prepare('SELECT created_at FROM answers WHERE pair_id = ? AND question_id = ?').all(pair.id, legacyQ.id) as any[];
+              if (legacyAns.some((a) => toMoscowDateStr(a.created_at) === todayDay)) {
+                q = legacyQ;
+              }
+            }
+          }
+        }
 
         currentQ = q || db.prepare(`
           SELECT q.id, q.pack_id, q.question_text, q.order_num, p.title as pack_title, p.icon as pack_icon
@@ -680,6 +698,7 @@ questionsRouter.get('/archive', (req: Request, res: Response) => {
       SELECT 
         q.id as question_id,
         q.pack_id,
+        q.order_num,
         q.question_text,
         p.title as pack_title,
         p.icon as pack_icon,

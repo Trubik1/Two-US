@@ -163,7 +163,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({ user, partner, refresh
                 >
                   <div className="flex items-center justify-between gap-1 w-full">
                     <span className="text-[10px] font-medium text-neutral-400 truncate">
-                      {item.pack_title}
+                      {item.pack_title}{item.order_num ? ` #${item.order_num}` : ''}
                     </span>
                     {isExactMatch && <span className="text-xs shrink-0">💞</span>}
                   </div>
@@ -221,7 +221,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({ user, partner, refresh
             </button>
 
             <div className="flex items-center gap-2 pr-8 text-xs text-neutral-400">
-              <span>{selectedItem.pack_title}</span>
+              <span>{selectedItem.pack_title}{selectedItem.order_num ? ` #${selectedItem.order_num}` : ''}</span>
               <span>•</span>
               <span>{formatDate(selectedItem)}</span>
             </div>

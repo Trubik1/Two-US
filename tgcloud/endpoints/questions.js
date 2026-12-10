@@ -94,6 +94,26 @@ export default async function (input, ctx) {
           .where(and(eq(questions.pack_id, 'daily_free'), eq(questions.order_num, effectiveIndex)))
           .get();
 
+        // Preserve an already-answered sequential question from today (e.g. after shuffle rollout)
+        if (qRow && effectiveIndex !== idxOverride) {
+          const shuffledAns = await db.select().from(answers)
+            .where(and(eq(answers.pair_id, pair.id), eq(answers.question_id, qRow.id)))
+            .get();
+          if (!shuffledAns) {
+            const legacyQ = await db.select().from(questions)
+              .where(and(eq(questions.pack_id, 'daily_free'), eq(questions.order_num, idxOverride)))
+              .get();
+            if (legacyQ) {
+              const legacyAns = await db.select().from(answers)
+                .where(and(eq(answers.pair_id, pair.id), eq(answers.question_id, legacyQ.id)))
+                .all();
+              if (legacyAns.some((a) => toMoscowDateStr(a.created_at) === todayDay)) {
+                qRow = legacyQ;
+              }
+            }
+          }
+        }
+
         if (!qRow) {
           qRow = await db.select().from(questions)
             .where(eq(questions.pack_id, 'daily_free'))
@@ -660,6 +680,7 @@ export default async function (input, ctx) {
       let packId = '';
       let packTitle = '';
       let packIcon = 'Sparkles';
+      let orderNum = null;
 
       if (ans.question_id < 0) {
         const cq = cMap.get(ans.question_id);
@@ -676,6 +697,7 @@ export default async function (input, ctx) {
         packId = q.pack_id;
         packTitle = p?.title || 'Вопрос дня';
         packIcon = p?.icon || 'Sparkles';
+        orderNum = q.order_num;
       }
 
       if (!grouped.has(ans.question_id)) {
@@ -685,6 +707,7 @@ export default async function (input, ctx) {
           question_text: qTitle,
           pack_title: packTitle,
           pack_icon: packIcon,
+          order_num: orderNum,
           my_answer: null,
           my_answer_date: null,
           partner_answer: null,

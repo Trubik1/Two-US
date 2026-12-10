@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { User, Pair, Question, TodayQuestionResponse, StoreItem } from './types.js';
 import { api } from './api.js';
 import { tg } from './utils/telegram.js';
@@ -16,7 +16,25 @@ import { StreakCelebrationModal } from './components/StreakCelebrationModal.js';
 import { Avatar } from './components/Avatar.js';
 
 import { formatRelationshipDuration } from './utils/date.js';
-import { Calendar, Edit3, Check, Heart } from 'lucide-react';
+import { Calendar, Edit3, Check } from 'lucide-react';
+import lottie from 'lottie-web';
+import pairHeartAnimation from './assets/lottie/emoji_5292185863780851546.json';
+
+const PairHeartLottie: React.FC = () => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const anim = lottie.loadAnimation({
+      container: containerRef.current,
+      renderer: 'svg',
+      loop: true,
+      autoplay: true,
+      animationData: pairHeartAnimation,
+    });
+    return () => anim.destroy();
+  }, []);
+  return <div ref={containerRef} className="w-8 h-8 shrink-0" aria-hidden="true" />;
+};
 
 export const App: React.FC = () => {
   // User & Pair state
@@ -589,7 +607,7 @@ export const App: React.FC = () => {
                           photoUrl={user.photo_url}
                           size="lg"
                         />
-                        <Heart className="w-4 h-4 text-rose-400 fill-rose-400/80 animate-heartbeat-slow shrink-0" />
+                        <PairHeartLottie />
                         <Avatar
                           name={partner?.first_name || 'Партнер'}
                           photoUrl={partner?.photo_url}
