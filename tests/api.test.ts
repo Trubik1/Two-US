@@ -402,6 +402,52 @@ describe('Couple Q&A Automated Test Suite', () => {
     assert.ok(packQ.data.totalInPack >= 20);
   });
 
+  test('16b. Question interest rating (1-10) validates range and updates admin analytics', async () => {
+    const todayRes = await apiCall(`/api/questions/today?userId=${user1Id}`, { method: 'GET' });
+    const qId = todayRes.data.question.id;
+
+    // Invalid ratings rejected
+    const lowRes = await apiCall('/api/questions/rate', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id, questionId: qId, rating: 0 }),
+    });
+    assert.equal(lowRes.status, 400);
+
+    const highRes = await apiCall('/api/questions/rate', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id, questionId: qId, rating: 11 }),
+    });
+    assert.equal(highRes.status, 400);
+
+    // Valid rating accepted (question was revealed in test 15)
+    const okRes = await apiCall('/api/questions/rate', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id, questionId: qId, rating: 9 }),
+    });
+    assert.equal(okRes.status, 200);
+    assert.equal(okRes.data.rating, 9);
+
+    const afterToday = await apiCall(`/api/questions/today?userId=${user1Id}`, { method: 'GET' });
+    assert.equal(afterToday.data.myRating, 9);
+
+    const statsRes = await apiCall(`/api/admin/stats?userId=${user1Id}`, { method: 'GET' });
+    assert.equal(statsRes.status, 200);
+    assert.ok(statsRes.data.analytics.questionRatings.totalRatings >= 1);
+  });
+
+  test('16c. Custom question is scheduled for tomorrow when today already has an answer', async () => {
+    const customRes = await apiCall('/api/questions/custom', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id, questionText: 'Наш тайный вопрос на завтра?' }),
+    });
+    assert.equal(customRes.status, 200);
+    assert.equal(customRes.data.ok, true);
+    assert.ok(customRes.data.scheduledFor, 'scheduledFor must be set when today already has answers');
+
+    const todayRes = await apiCall(`/api/questions/today?userId=${user1Id}`, { method: 'GET' });
+    assert.equal(todayRes.data.pendingCustomQuestion?.questionText, 'Наш тайный вопрос на завтра?');
+  });
+
   test('17. Admin unlinks/resets pair: accounts become free to test again', async () => {
     const { status, data } = await apiCall('/api/admin/reset-pair', {
       method: 'POST',

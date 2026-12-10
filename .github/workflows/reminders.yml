@@ -1,0 +1,65 @@
+name: Scheduled Bot Reminders
+
+on:
+  schedule:
+    # Run every hour at minute 0 (UTC). Endpoint evaluates Moscow time (UTC+3).
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+jobs:
+  send-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger scheduled reminders on tgcloud
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          node -e '
+          const crypto = require("node:crypto");
+          const botToken = process.env.TELEGRAM_BOT_TOKEN;
+          if (!botToken) {
+            console.error("Missing TELEGRAM_BOT_TOKEN secret");
+            process.exit(1);
+          }
+
+          const authDate = Math.floor(Date.now() / 1000).toString();
+          const user = JSON.stringify({
+            id: 1211235294,
+            first_name: "Артём",
+            username: "Trubik1",
+          });
+
+          const params = [
+            ["auth_date", authDate],
+            ["user", user],
+          ].sort((a, b) => a[0].localeCompare(b[0]));
+
+          const dataCheckString = params.map(([k, v]) => `${k}=${v}`).join("\n");
+          const secretKey = crypto.createHmac("sha256", "WebAppData").update(botToken).digest();
+          const hash = crypto.createHmac("sha256", secretKey).update(dataCheckString).digest("hex");
+
+          const initData = new URLSearchParams({
+            auth_date: authDate,
+            user,
+            hash,
+          }).toString();
+
+          fetch("https://app9127420400.tgcloud.ai/api/admin", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `tma ${initData}`,
+              "X-Telegram-Init-Data": initData,
+            },
+            body: JSON.stringify({ action: "run_scheduled_reminders" }),
+          })
+            .then(async (res) => {
+              const text = await res.text();
+              console.log("Status:", res.status, text);
+              if (!res.ok) process.exit(1);
+            })
+            .catch((err) => {
+              console.error(err);
+              process.exit(1);
+            });
+          '

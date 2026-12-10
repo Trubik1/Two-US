@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { db } from '../db.js';
 import { config } from '../config.js';
 import { sendTelegramNotification } from '../telegram.js';
-import { toMoscowDateStr } from '../../tgcloud/lib/security.js';
+import { computeStreak, escapeHtml, getMoscowHour, toMoscowDateStr } from '../../tgcloud/lib/security.js';
 
 export const adminRouter = Router();
 
@@ -74,6 +74,33 @@ adminRouter.get('/stats', (req: Request, res: Response) => {
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
 
+    const allQuestions = db.prepare('SELECT id, question_text FROM questions').all() as any[];
+    const questionTextMap = new Map(allQuestions.map((q) => [q.id, q.question_text]));
+    const ratingStats = new Map<number, { sum: number; count: number }>();
+    let totalRatings = 0;
+    for (const a of allAnswers) {
+      const r = Number(a.rating);
+      if (Number.isInteger(r) && r >= 1 && r <= 10) {
+        totalRatings += 1;
+        const cur = ratingStats.get(a.question_id) || { sum: 0, count: 0 };
+        cur.sum += r;
+        cur.count += 1;
+        ratingStats.set(a.question_id, cur);
+      }
+    }
+    const aggregatedRatings = Array.from(ratingStats.entries()).map(([questionId, st]) => ({
+      questionId,
+      questionText: questionTextMap.get(questionId) || `Вопрос #${questionId}`,
+      avgRating: Number((st.sum / st.count).toFixed(1)),
+      count: st.count,
+    }));
+    const topRatedQuestions = [...aggregatedRatings]
+      .sort((a, b) => b.avgRating - a.avgRating || b.count - a.count)
+      .slice(0, 5);
+    const lowestRatedQuestions = [...aggregatedRatings]
+      .sort((a, b) => a.avgRating - b.avgRating || b.count - a.count)
+      .slice(0, 5);
+
     res.json({
       ok: true,
       stats: { totalUsers, totalPairs, totalAnswers },
@@ -82,6 +109,11 @@ adminRouter.get('/stats', (req: Request, res: Response) => {
         pendingPairsCount,
         totalStarsEarned,
         topPacks,
+        questionRatings: {
+          totalRatings,
+          topRatedQuestions,
+          lowestRatedQuestions,
+        },
       },
       pairs,
       users,
@@ -189,6 +221,9 @@ adminRouter.post('/reset-pair', (req: Request, res: Response) => {
     }
 
     db.prepare('DELETE FROM answers WHERE pair_id = ?').run(pairId);
+    db.prepare('DELETE FROM custom_questions WHERE pair_id = ?').run(pairId);
+    db.prepare('DELETE FROM purchases WHERE pair_id = ?').run(pairId);
+    db.prepare('DELETE FROM streak_recoveries WHERE pair_id = ?').run(pairId);
     db.prepare('UPDATE users SET pair_id = NULL WHERE pair_id = ?').run(pairId);
     db.prepare('DELETE FROM pairs WHERE id = ?').run(pairId);
 
@@ -246,6 +281,108 @@ adminRouter.post('/send-daily-reminders', async (_req: Request, res: Response) =
     }
 
     res.json({ ok: true, sentCount, message: `Отправлено напоминаний: ${sentCount}` });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// 9. Smart scheduled reminders (cron-driven)
+adminRouter.post('/run-scheduled-reminders', async (req: Request, res: Response) => {
+  try {
+    const nowMs = typeof req.body?.nowMs === 'number' ? req.body.nowMs : Date.now();
+    const todayStr = toMoscowDateStr(nowMs);
+    const moscowHour = getMoscowHour(nowMs);
+
+    const allUsers = db.prepare('SELECT * FROM users').all() as any[];
+    const userMap = new Map(allUsers.map((u) => [u.id, u]));
+    const allPairs = db.prepare('SELECT * FROM pairs').all() as any[];
+    const allAnswers = db.prepare('SELECT * FROM answers').all() as any[];
+
+    const answersByPair = new Map<string, any[]>();
+    for (const a of allAnswers) {
+      if (!answersByPair.has(a.pair_id)) answersByPair.set(a.pair_id, []);
+      answersByPair.get(a.pair_id)!.push(a);
+    }
+
+    let partnerNudges = 0;
+    let slotReminders = 0;
+    let streakWarnings = 0;
+
+    const canNotify = (uid: number | null) => {
+      if (!uid || uid === 1001) return false;
+      const u = userMap.get(uid);
+      return Boolean(u && u.notifications_enabled !== false && u.notifications_enabled !== 0);
+    };
+
+    for (const p of allPairs) {
+      if (!p.user2_id) continue;
+      const pairAnswers = answersByPair.get(p.id) || [];
+      const todayPairAnswers = pairAnswers.filter((a) => toMoscowDateStr(a.created_at) === todayStr);
+      const u1Answered = todayPairAnswers.some((a) => a.user_id === p.user1_id);
+      const u2Answered = todayPairAnswers.some((a) => a.user_id === p.user2_id);
+
+      if ((u1Answered && !u2Answered) || (!u1Answered && u2Answered)) {
+        if (moscowHour >= 9 && moscowHour <= 22 && todayPairAnswers.length > 0) {
+          const firstAnsMs = Math.min(...todayPairAnswers.map((a) => new Date(a.created_at).getTime()));
+          const elapsedSinceFirst = nowMs - firstAnsMs;
+          const lastAutoMs = p.last_auto_reminder_at ? new Date(p.last_auto_reminder_at).getTime() : 0;
+          const elapsedSinceLastAuto = nowMs - lastAutoMs;
+
+          if (elapsedSinceFirst >= 2 * 60 * 60 * 1000 && (!p.last_auto_reminder_at || elapsedSinceLastAuto >= 110 * 60 * 1000)) {
+            const targetId = u1Answered ? p.user2_id : p.user1_id;
+            const answeredUser = userMap.get(u1Answered ? p.user1_id : p.user2_id);
+            if (canNotify(targetId)) {
+              await sendTelegramNotification(
+                targetId,
+                `⏰ <b>${escapeHtml(answeredUser?.first_name || 'Партнёр')} уже ответил(а) на вопрос дня!</b>\n\nЗайди в Two Us и ответь — тогда откроются оба ответа 💬`
+              );
+              partnerNudges += 1;
+            }
+            db.prepare('UPDATE pairs SET last_auto_reminder_at = ? WHERE id = ?').run(new Date(nowMs).toISOString(), p.id);
+          }
+        }
+      }
+
+      if (!u1Answered && !u2Answered && (moscowHour === 13 || moscowHour === 19)) {
+        const slotKey = `${todayStr}:${moscowHour}`;
+        if (p.last_slot_reminder_key !== slotKey) {
+          for (const uid of [p.user1_id, p.user2_id]) {
+            if (canNotify(uid)) {
+              await sendTelegramNotification(
+                uid,
+                '✨ <b>Вопрос дня ждёт вас!</b>\n\nЗайди в Two Us и ответь на сегодняшний вопрос для вашей пары 🌙'
+              );
+              slotReminders += 1;
+            }
+          }
+          db.prepare('UPDATE pairs SET last_slot_reminder_key = ? WHERE id = ?').run(slotKey, p.id);
+        }
+      }
+
+      if (!(u1Answered && u2Answered) && moscowHour === 23) {
+        const slotKey = `${todayStr}:23`;
+        if (p.last_slot_reminder_key !== slotKey) {
+          const streak = computeStreak(pairAnswers, p.user1_id, p.user2_id, nowMs);
+          if (streak >= 1) {
+            const targets: number[] = [];
+            if (!u1Answered) targets.push(p.user1_id);
+            if (!u2Answered) targets.push(p.user2_id);
+            for (const uid of targets) {
+              if (canNotify(uid)) {
+                await sendTelegramNotification(
+                  uid,
+                  `🔥 <b>Не потеряйте серию ${streak} дн.!</b>\n\nДо конца дня остался час — ответь на вопрос дня, чтобы сохранить серию 💫`
+                );
+                streakWarnings += 1;
+              }
+            }
+            db.prepare('UPDATE pairs SET last_slot_reminder_key = ? WHERE id = ?').run(slotKey, p.id);
+          }
+        }
+      }
+    }
+
+    res.json({ ok: true, moscowHour, partnerNudges, slotReminders, streakWarnings });
   } catch (err: any) {
     res.status(500).json({ ok: false, error: err.message });
   }

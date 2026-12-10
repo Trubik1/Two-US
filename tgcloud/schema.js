@@ -20,6 +20,8 @@ export const pairs = table('pairs', {
   relationship_start_date: text('relationship_start_date'),
   days_together: integer('days_together').default(1),
   current_question_index: integer('current_question_index').default(1),
+  last_auto_reminder_at: text('last_auto_reminder_at'),
+  last_slot_reminder_key: text('last_slot_reminder_key'),
   created_at: text('created_at').notNull(),
 }, (t) => ({
   inviteIdx: index('idx_pairs_invite').on(t.invite_code),
@@ -52,6 +54,7 @@ export const answers = table('answers', {
   user_id: integer('user_id').notNull(),
   answer_text: text('answer_text').notNull(),
   reaction: text('reaction'),
+  rating: integer('rating'),
   created_at: text('created_at').notNull(),
 }, (t) => ({
   pairQIdx: index('idx_answers_pair_q').on(t.pair_id, t.question_id),
@@ -88,6 +91,7 @@ export const customQuestions = table('custom_questions', {
   creator_user_id: integer('creator_user_id').notNull(),
   question_text: text('question_text').notNull(),
   status: text('status').default('active'),
+  scheduled_for: text('scheduled_for'),
   created_at: text('created_at').notNull(),
 }, (t) => ({
   pairCustomIdx: index('idx_custom_q_pair').on(t.pair_id, t.status),

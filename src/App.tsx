@@ -16,7 +16,7 @@ import { StreakCelebrationModal } from './components/StreakCelebrationModal.js';
 import { Avatar } from './components/Avatar.js';
 
 import { formatRelationshipDuration } from './utils/date.js';
-import { Calendar, Edit3, Check } from 'lucide-react';
+import { Calendar, Edit3, Check, Heart } from 'lucide-react';
 
 export const App: React.FC = () => {
   // User & Pair state
@@ -27,6 +27,7 @@ export const App: React.FC = () => {
 
   // Tab & UI state
   const [currentTab, setCurrentTab] = useState<NavTab>('today');
+  const [customToast, setCustomToast] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isDark, setIsDark] = useState(false);
 
@@ -246,25 +247,27 @@ export const App: React.FC = () => {
       console.warn('Remote loadTodayQuestion failed:', e);
     }
 
-    // Default Question Data
-    setTodayData({
-      ok: true,
-      question: {
-        id: 1,
-        pack_id: 'daily',
-        question_text: 'Если бы мы могли прямо завтра сорваться в любую точку мира на 3 дня — куда бы мы поехали?',
-        order_num: 1,
-        pack_title: 'Вопрос дня',
-      },
-      myAnswer: null,
-      partnerAnswered: false,
-      isRevealed: false,
-      partnerAnswer: null,
-      pairIndex: 1,
-      daysTogether: 1,
-      totalAnswered: 0,
-      partner: partner || null,
-    });
+    // Default Question Data (only if we have no loaded data yet — never overwrite valid state on transient poll error)
+    setTodayData((prev) =>
+      prev ?? {
+        ok: true,
+        question: {
+          id: 1,
+          pack_id: 'daily',
+          question_text: 'Если бы мы могли прямо завтра сорваться в любую точку мира на 3 дня — куда бы мы поехали?',
+          order_num: 1,
+          pack_title: 'Вопрос дня',
+        },
+        myAnswer: null,
+        partnerAnswered: false,
+        isRevealed: false,
+        partnerAnswer: null,
+        pairIndex: 1,
+        daysTogether: 1,
+        totalAnswered: 0,
+        partner: partner || null,
+      }
+    );
   }, [user, partner]);
 
   // Load Store Items with Fail-Safe Fallback
@@ -471,14 +474,21 @@ export const App: React.FC = () => {
             onDragStart={(e) => e.preventDefault()}
           >
             <div
-              className="flex h-full w-[400%]"
+              className="flex h-full w-[400%] will-change-transform"
               style={{
                 transform: `translateX(calc(-${activeTabIndex * 25}% + ${dragOffset}px))`,
-                transition: isDragging ? 'none' : 'transform 300ms cubic-bezier(0.16, 1, 0.3, 1)',
+                transition: isDragging ? 'none' : 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
             >
               {/* Tab 0: Вопрос (Today) */}
-              <div className="w-1/4 h-full overflow-y-auto overflow-x-hidden no-scrollbar flex-shrink-0 min-w-0">
+              <div
+                className="w-1/4 h-full overflow-y-auto overflow-x-hidden no-scrollbar flex-shrink-0 min-w-0"
+                style={{
+                  opacity: Math.max(0.45, 1 - Math.abs(continuousTabIndex - 0) * 0.45),
+                  transform: `scale(${Math.max(0.95, 1 - Math.abs(continuousTabIndex - 0) * 0.04)})`,
+                  transition: isDragging ? 'none' : 'opacity 340ms cubic-bezier(0.22, 1, 0.36, 1), transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              >
                 {todayData?.question ? (
                   <DailyQuestionView
                     user={user}
@@ -490,6 +500,8 @@ export const App: React.FC = () => {
                     isRevealed={todayData.isRevealed}
                     partnerReaction={todayData.partnerReaction}
                     myReaction={todayData.myReaction}
+                    myRating={todayData.myRating}
+                    pendingCustomQuestion={todayData.pendingCustomQuestion}
                     streak={todayData.streak}
                     recoverableStreak={todayData.recoverableStreak}
                     missedDaysCount={todayData.missedDaysCount}
@@ -506,6 +518,12 @@ export const App: React.FC = () => {
                         setTodayData((prev) => prev ? { ...prev, partnerReaction: reaction } : prev);
                       }
                     }}
+                    onRateQuestion={async (rating) => {
+                      const res = await api.rateQuestion(user.id, todayData.question.id, rating);
+                      if (res.ok) {
+                        setTodayData((prev) => prev ? { ...prev, myRating: rating } : prev);
+                      }
+                    }}
                     onTriggerMarathon={handleMarathonTrigger}
                     onOpenStore={() => setCurrentTab('store')}
                   />
@@ -517,7 +535,14 @@ export const App: React.FC = () => {
               </div>
 
               {/* Tab 1: История (Archive) */}
-              <div className="w-1/4 h-full overflow-y-auto overflow-x-hidden no-scrollbar flex-shrink-0 min-w-0">
+              <div
+                className="w-1/4 h-full overflow-y-auto overflow-x-hidden no-scrollbar flex-shrink-0 min-w-0"
+                style={{
+                  opacity: Math.max(0.45, 1 - Math.abs(continuousTabIndex - 1) * 0.45),
+                  transform: `scale(${Math.max(0.95, 1 - Math.abs(continuousTabIndex - 1) * 0.04)})`,
+                  transition: isDragging ? 'none' : 'opacity 340ms cubic-bezier(0.22, 1, 0.36, 1), transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              >
                 <ArchiveView
                   user={user}
                   partner={partner}
@@ -526,7 +551,14 @@ export const App: React.FC = () => {
               </div>
 
               {/* Tab 2: Темы (Store) */}
-              <div className="w-1/4 h-full overflow-y-auto overflow-x-hidden no-scrollbar flex-shrink-0 min-w-0">
+              <div
+                className="w-1/4 h-full overflow-y-auto overflow-x-hidden no-scrollbar flex-shrink-0 min-w-0"
+                style={{
+                  opacity: Math.max(0.45, 1 - Math.abs(continuousTabIndex - 2) * 0.45),
+                  transform: `scale(${Math.max(0.95, 1 - Math.abs(continuousTabIndex - 2) * 0.04)})`,
+                  transition: isDragging ? 'none' : 'opacity 340ms cubic-bezier(0.22, 1, 0.36, 1), transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              >
                 <StoreView
                   user={user}
                   partner={partner}
@@ -537,23 +569,33 @@ export const App: React.FC = () => {
               </div>
 
               {/* Tab 3: Пара (Pair) */}
-              <div className="w-1/4 h-full overflow-y-auto overflow-x-hidden no-scrollbar flex-shrink-0 min-w-0">
+              <div
+                className="w-1/4 h-full overflow-y-auto overflow-x-hidden no-scrollbar flex-shrink-0 min-w-0"
+                style={{
+                  opacity: Math.max(0.45, 1 - Math.abs(continuousTabIndex - 3) * 0.45),
+                  transform: `scale(${Math.max(0.95, 1 - Math.abs(continuousTabIndex - 3) * 0.04)})`,
+                  transition: isDragging ? 'none' : 'opacity 340ms cubic-bezier(0.22, 1, 0.36, 1), transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              >
                 <div className="w-full max-w-lg mx-auto px-4 pt-3 pb-32">
                   <div className="liquid-glass p-6 sm:p-7 flex flex-col gap-4 shadow-xl">
                     <h2 className="text-xl font-semibold text-white tracking-tight">
-                      Ваше пространство
+                      Ваша пара
                     </h2>
                     <div className="flex items-center gap-3.5 p-4 rounded-2xl bg-white/[0.04] border border-white/12 shadow-sm">
-                      <Avatar
-                        name={user.first_name}
-                        photoUrl={user.photo_url}
-                        size="lg"
-                      />
-                      <Avatar
-                        name={partner?.first_name || 'Партнер'}
-                        photoUrl={partner?.photo_url}
-                        size="lg"
-                      />
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Avatar
+                          name={user.first_name}
+                          photoUrl={user.photo_url}
+                          size="lg"
+                        />
+                        <Heart className="w-4 h-4 text-rose-400 fill-rose-400/80 animate-heartbeat-slow shrink-0" />
+                        <Avatar
+                          name={partner?.first_name || 'Партнер'}
+                          photoUrl={partner?.photo_url}
+                          size="lg"
+                        />
+                      </div>
                       <div className="ml-1 min-w-0">
                         <div className="font-semibold text-sm text-white truncate">
                           {user.first_name} и {partner?.first_name || 'Партнер'}
@@ -581,35 +623,89 @@ export const App: React.FC = () => {
                       </div>
 
                       {isEditingDate ? (
-                        <div className="flex items-center gap-2 pt-1">
-                          <input
-                            type="date"
-                            value={startDateInput}
-                            max={new Date().toISOString().split('T')[0]}
-                            onChange={(e) => setStartDateInput(e.target.value)}
-                            className="flex-1 bg-black/60 border border-white/20 rounded-xl px-3 py-1.5 text-xs text-white focus:border-white/50 outline-none"
-                          />
-                          <button
-                            disabled={isSavingDate || !startDateInput}
-                            onClick={async () => {
-                              if (!pair) return;
-                              setIsSavingDate(true);
-                              tg.haptic.impact('medium');
-                              try {
-                                await api.updateRelationshipDate(pair.id, startDateInput, user.id);
-                                setPair((prev) => (prev ? { ...prev, relationship_start_date: startDateInput } : null));
-                                setIsEditingDate(false);
-                                tg.haptic.notification('success');
-                              } finally {
-                                setIsSavingDate(false);
-                              }
-                            }}
-                            className="px-3 py-1.5 bg-white text-black text-xs font-semibold rounded-xl flex items-center gap-1 hover:bg-neutral-200 transition-colors disabled:opacity-50"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            <span>{isSavingDate ? '...' : 'Сохранить'}</span>
-                          </button>
-                        </div>
+                        (() => {
+                          const todayParts = new Date().toISOString().split('T')[0].split('-');
+                          const curParts = (startDateInput || new Date().toISOString().split('T')[0]).split('-');
+                          const curY = Number(curParts[0]) || Number(todayParts[0]);
+                          const curM = Number(curParts[1]) || 1;
+                          const curD = Number(curParts[2]) || 1;
+                          const maxY = Number(todayParts[0]);
+                          const years = Array.from({ length: 30 }, (_, i) => maxY - i);
+                          const months = [
+                            'Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн',
+                            'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек',
+                          ];
+                          const daysInMonth = new Date(curY, curM, 0).getDate();
+                          const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+                          const updateDatePart = (y: number, m: number, d: number) => {
+                            const clampedD = Math.min(d, new Date(y, m, 0).getDate());
+                            const next = `${y}-${String(m).padStart(2, '0')}-${String(clampedD).padStart(2, '0')}`;
+                            setStartDateInput(next);
+                          };
+                          return (
+                            <div className="flex flex-col gap-2.5 pt-1">
+                              <div className="grid grid-cols-3 gap-2">
+                                <select
+                                  value={curD}
+                                  onChange={(e) => updateDatePart(curY, curM, Number(e.target.value))}
+                                  className="bg-black/65 border border-white/18 rounded-xl px-2.5 py-2 text-xs text-white focus:border-white/45 outline-none"
+                                  aria-label="День"
+                                >
+                                  {days.map((d) => (
+                                    <option key={d} value={d} className="bg-[#111115] text-white">
+                                      {d}
+                                    </option>
+                                  ))}
+                                </select>
+                                <select
+                                  value={curM}
+                                  onChange={(e) => updateDatePart(curY, Number(e.target.value), curD)}
+                                  className="bg-black/65 border border-white/18 rounded-xl px-2.5 py-2 text-xs text-white focus:border-white/45 outline-none"
+                                  aria-label="Месяц"
+                                >
+                                  {months.map((label, idx) => (
+                                    <option key={idx + 1} value={idx + 1} className="bg-[#111115] text-white">
+                                      {label}
+                                    </option>
+                                  ))}
+                                </select>
+                                <select
+                                  value={curY}
+                                  onChange={(e) => updateDatePart(Number(e.target.value), curM, curD)}
+                                  className="bg-black/65 border border-white/18 rounded-xl px-2.5 py-2 text-xs text-white focus:border-white/45 outline-none"
+                                  aria-label="Год"
+                                >
+                                  {years.map((y) => (
+                                    <option key={y} value={y} className="bg-[#111115] text-white">
+                                      {y}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <button
+                                disabled={isSavingDate}
+                                onClick={async () => {
+                                  if (!pair) return;
+                                  const dateToSave = `${curY}-${String(curM).padStart(2, '0')}-${String(Math.min(curD, daysInMonth)).padStart(2, '0')}`;
+                                  setIsSavingDate(true);
+                                  tg.haptic.impact('medium');
+                                  try {
+                                    await api.updateRelationshipDate(pair.id, dateToSave, user.id);
+                                    setPair((prev) => (prev ? { ...prev, relationship_start_date: dateToSave } : null));
+                                    setIsEditingDate(false);
+                                    tg.haptic.notification('success');
+                                  } finally {
+                                    setIsSavingDate(false);
+                                  }
+                                }}
+                                className="w-full py-2 bg-white text-black text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 hover:bg-neutral-200 transition-colors disabled:opacity-50"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                <span>{isSavingDate ? 'Сохранение...' : 'Сохранить дату'}</span>
+                              </button>
+                            </div>
+                          );
+                        })()
                       ) : (
                         <div className="text-xs text-neutral-400">
                           {pair?.relationship_start_date ? (
@@ -659,11 +755,21 @@ export const App: React.FC = () => {
         isOpen={isCustomQuestionOpen}
         onClose={() => setIsCustomQuestionOpen(false)}
         user={user}
-        onQuestionSent={() => {
+        onQuestionSent={(msg) => {
           loadTodayQuestion();
           setCurrentTab('today');
+          if (msg) {
+            setCustomToast(msg);
+            setTimeout(() => setCustomToast(null), 4000);
+          }
         }}
       />
+
+      {customToast && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-sm w-[calc(100%-2rem)] liquid-glass px-4 py-3 border border-amber-400/30 bg-black/85 text-xs font-medium text-amber-100 text-center shadow-2xl animate-fadeIn">
+          {customToast}
+        </div>
+      )}
 
       <SettingsModal
         isOpen={isSettingsOpen}

@@ -259,6 +259,44 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
           </div>
         )}
 
+        {/* Question Ratings Analytics */}
+        {analytics?.questionRatings && analytics.questionRatings.totalRatings > 0 && (
+          <div className="liquid-glass p-4 flex flex-col gap-3 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-white">Оценки вопросов (1–10)</span>
+              <span className="text-[11px] text-neutral-400">
+                Всего оценок: {analytics.questionRatings.totalRatings}
+              </span>
+            </div>
+            {analytics.questionRatings.topRatedQuestions?.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <div className="text-[11px] font-medium text-emerald-300">Топ по оценкам</div>
+                {analytics.questionRatings.topRatedQuestions.slice(0, 3).map((q: any) => (
+                  <div key={`top-${q.questionId}`} className="flex items-center justify-between gap-2 bg-white/[0.03] rounded-lg px-2.5 py-1.5">
+                    <span className="text-neutral-200 truncate">{q.questionText}</span>
+                    <span className="shrink-0 font-mono text-emerald-300 font-semibold">
+                      {q.avgRating} ({q.count})
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {analytics.questionRatings.lowestRatedQuestions?.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <div className="text-[11px] font-medium text-rose-300">Худшие оценки</div>
+                {analytics.questionRatings.lowestRatedQuestions.slice(0, 3).map((q: any) => (
+                  <div key={`low-${q.questionId}`} className="flex items-center justify-between gap-2 bg-white/[0.03] rounded-lg px-2.5 py-1.5">
+                    <span className="text-neutral-200 truncate">{q.questionText}</span>
+                    <span className="shrink-0 font-mono text-rose-300 font-semibold">
+                      {q.avgRating} ({q.count})
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Tabs */}
         <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/10">
           <button

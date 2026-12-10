@@ -9,6 +9,8 @@ import {
   computeStreak,
   computeStreakStatus,
   escapeHtml,
+  getShuffledOrderNums,
+  getTomorrowMoscowDateStr,
   randomId,
   sendTelegramNotification,
   toMoscowDateStr,
@@ -73,7 +75,21 @@ export default async function (input, ctx) {
           is_custom: true,
         };
       } else {
-        const effectiveIndex = ((idxOverride - 1) % freeCount) + 1;
+        // Check if a scheduled custom question is due today
+        const dueScheduled = await db.select().from(customQuestions)
+          .where(and(eq(customQuestions.pair_id, pair.id), eq(customQuestions.status, 'scheduled')))
+          .orderBy(asc(customQuestions.id))
+          .get();
+        if (dueScheduled && (!dueScheduled.scheduled_for || dueScheduled.scheduled_for <= todayDay)) {
+          await db.update(customQuestions)
+            .set({ status: 'active' })
+            .where(eq(customQuestions.id, dueScheduled.id))
+            .run();
+          return loadCurrentState(idxOverride);
+        }
+
+        const shuffled = getShuffledOrderNums(pair.id, freeCount);
+        const effectiveIndex = shuffled[((idxOverride - 1) % shuffled.length + shuffled.length) % shuffled.length];
         let qRow = await db.select().from(questions)
           .where(and(eq(questions.pack_id, 'daily_free'), eq(questions.order_num, effectiveIndex)))
           .get();
@@ -163,6 +179,15 @@ export default async function (input, ctx) {
     const totalAnswered = new Set(allPairAnswers.map((a) => a.question_id)).size;
     const streakInfo = computeStreakStatus(allPairAnswers, user.id, partnerId, pairRecoveries);
 
+    const scheduledCustom = await db.select().from(customQuestions)
+      .where(and(
+        eq(customQuestions.pair_id, pair.id),
+        eq(customQuestions.status, 'scheduled'),
+        eq(customQuestions.creator_user_id, user.id)
+      ))
+      .orderBy(asc(customQuestions.id))
+      .get();
+
     return {
       ok: true,
       question: currentQuestion,
@@ -172,6 +197,10 @@ export default async function (input, ctx) {
       isRevealed,
       partnerReaction: isRevealed ? (state.partnerRow?.reaction || null) : null,
       myReaction: isRevealed ? (state.myRow?.reaction || null) : null,
+      myRating: isRevealed ? (state.myRow?.rating || null) : null,
+      pendingCustomQuestion: scheduledCustom
+        ? { questionText: scheduledCustom.question_text, scheduledFor: scheduledCustom.scheduled_for }
+        : null,
       streak: streakInfo.streak,
       recoverableStreak: streakInfo.recoverableStreak,
       missedDaysCount: streakInfo.missedDays.length,
@@ -547,6 +576,27 @@ export default async function (input, ctx) {
     };
   }
 
+  if (action === 'rate') {
+    const questionId = Number(input?.questionId);
+    const rating = Number(input?.rating);
+    if (!questionId || !Number.isInteger(rating) || rating < 1 || rating > 10) {
+      throw new EndpointError('Оценка должна быть от 1 до 10', { code: 'INVALID_RATING' });
+    }
+    const myAns = await db.select().from(answers)
+      .where(and(eq(answers.pair_id, pair.id), eq(answers.question_id, questionId), eq(answers.user_id, user.id)))
+      .get();
+    const partnerAns = partnerId
+      ? await db.select().from(answers)
+          .where(and(eq(answers.pair_id, pair.id), eq(answers.question_id, questionId), eq(answers.user_id, partnerId)))
+          .get()
+      : null;
+    if (!myAns || !partnerAns) {
+      throw new EndpointError('Оценить вопрос можно после раскрытия обоих ответов', { code: 'NOT_REVEALED' });
+    }
+    await db.update(answers).set({ rating }).where(eq(answers.id, myAns.id)).run();
+    return { ok: true, rating };
+  }
+
   if (action === 'custom') {
     const questionText = input?.questionText?.trim();
     if (!questionText) {
@@ -556,15 +606,23 @@ export default async function (input, ctx) {
       throw new EndpointError('Вопрос не должен превышать 200 символов', { code: 'QUESTION_TOO_LONG' });
     }
 
+    // Check if today's question already has at least one answer from either partner
+    const todayStr = toMoscowDateStr(Date.now());
+    const pairAnswersToday = (await db.select().from(answers).where(eq(answers.pair_id, pair.id)).all())
+      .filter((a) => toMoscowDateStr(a.created_at) === todayStr);
+    const hasAnyAnswerToday = pairAnswersToday.length > 0;
+    const tomorrowStr = getTomorrowMoscowDateStr(Date.now());
+
     await db.insert(customQuestions).values({
       pair_id: pair.id,
       creator_user_id: user.id,
       question_text: questionText,
-      status: 'active',
+      status: hasAnyAnswerToday ? 'scheduled' : 'active',
+      scheduled_for: hasAnyAnswerToday ? tomorrowStr : null,
       created_at: new Date().toISOString(),
     }).run();
 
-    if (partnerId) {
+    if (partnerId && !hasAnyAnswerToday) {
       await sendTelegramNotification(
         partnerId,
         `💌 <b>Секретный вопрос!</b>\n\n${escapeHtml(user.first_name)} задал(а) тебе личный вопрос со слепым ответом! Зайди в приложение, чтобы ответить 🔒`,
@@ -572,7 +630,13 @@ export default async function (input, ctx) {
       );
     }
 
-    return { ok: true, message: 'Секретный вопрос отправлен!' };
+    return {
+      ok: true,
+      scheduledFor: hasAnyAnswerToday ? tomorrowStr : null,
+      message: hasAnyAnswerToday
+        ? 'Вопрос запланирован на завтра — появится после полуночи по МСК!'
+        : 'Секретный вопрос уже появился как сегодняшний вопрос дня!',
+    };
   }
 
   if (action === 'archive') {

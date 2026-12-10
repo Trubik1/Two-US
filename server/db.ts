@@ -136,6 +136,18 @@ export function initDatabase() {
   try {
     db.exec(`ALTER TABLE pack_spins ADD COLUMN spun_by_user_id INTEGER`);
   } catch {}
+  try {
+    db.exec(`ALTER TABLE answers ADD COLUMN rating INTEGER`);
+  } catch {}
+  try {
+    db.exec(`ALTER TABLE custom_questions ADD COLUMN scheduled_for TEXT`);
+  } catch {}
+  try {
+    db.exec(`ALTER TABLE pairs ADD COLUMN last_auto_reminder_at TEXT`);
+  } catch {}
+  try {
+    db.exec(`ALTER TABLE pairs ADD COLUMN last_slot_reminder_key TEXT`);
+  } catch {}
 
   seedDefaultData();
 }

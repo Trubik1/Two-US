@@ -237,26 +237,17 @@ export const api = {
         const data = await res.json();
         if (data && data.ok) return data;
       }
-    } catch {}
+    } catch (e: any) {
+      return {
+        ok: false,
+        error: e?.message || 'Не удалось загрузить вопрос дня',
+      } as TodayQuestionResponse;
+    }
 
     return {
-      ok: true,
-      question: {
-        id: 1,
-        pack_id: 'daily',
-        question_text: 'Если бы мы могли прямо завтра сорваться в любую точку мира на 3 дня — куда бы мы поехали?',
-        order_num: 1,
-        pack_title: 'Вопрос дня',
-      },
-      myAnswer: null,
-      partnerAnswered: false,
-      isRevealed: false,
-      partnerAnswer: null,
-      pairIndex: 1,
-      daysTogether: 1,
-      totalAnswered: 0,
-      partner: null,
-    };
+      ok: false,
+      error: 'Не удалось загрузить вопрос дня',
+    } as TodayQuestionResponse;
   },
 
   async submitAnswer(
@@ -356,7 +347,7 @@ export const api = {
   async submitCustomQuestion(
     userId: number,
     questionText: string
-  ): Promise<{ ok: boolean; message: string; error?: string }> {
+  ): Promise<{ ok: boolean; message: string; scheduledFor?: string | null; error?: string }> {
     try {
       if (isServerlessEnvironment()) {
         return await callServerless('questions', { action: 'custom', userId, questionText });
@@ -369,6 +360,26 @@ export const api = {
       if (res.ok) return res.json();
     } catch {}
     return { ok: false, message: 'Ошибка отправки вопроса' };
+  },
+
+  async rateQuestion(
+    userId: number,
+    questionId: number,
+    rating: number
+  ): Promise<{ ok: boolean; rating?: number; error?: string }> {
+    try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('questions', { action: 'rate', userId, questionId, rating });
+      }
+      const res = await fetch(`${API_BASE}/questions/rate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, questionId, rating }),
+      });
+      return res.json();
+    } catch {
+      return { ok: false, error: 'Не удалось сохранить оценку' };
+    }
   },
 
   async getArchive(

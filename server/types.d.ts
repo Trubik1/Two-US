@@ -4,6 +4,9 @@ declare module '*tgcloud/lib/security.js' {
   export function isValidDateStr(dateStr: string): boolean;
   export function isAdminUser(tgUser: any): boolean;
   export function toMoscowDateStr(isoOrDate: string | number | Date): string;
+  export function getTomorrowMoscowDateStr(nowMs?: number): string;
+  export function getMoscowHour(nowMs?: number): number;
+  export function getShuffledOrderNums(pairId: string, totalCount: number): number[];
   export function computeStreak(pairAnswers: any[], userId: number, partnerId: number | null, nowMs?: number, recoveryDays?: string[]): number;
   export function computeStreakStatus(
     pairAnswers: any[],

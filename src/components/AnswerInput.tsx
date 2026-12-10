@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { Send, Check, Pencil } from 'lucide-react';
 import { tg } from '../utils/telegram.js';
+import { User } from '../types.js';
+import { Avatar } from './Avatar.js';
 
 interface AnswerInputProps {
   myAnswer: string | null;
   isRevealed?: boolean;
   myReaction?: string | null;
   partnerName?: string;
+  user?: User | null;
   onSubmit: (text: string) => Promise<void>;
   isLoading?: boolean;
 }
@@ -16,6 +19,7 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
   isRevealed = false,
   myReaction = null,
   partnerName,
+  user,
   onSubmit,
   isLoading = false,
 }) => {
@@ -36,8 +40,12 @@ export const AnswerInput: React.FC<AnswerInputProps> = ({
     return (
       <div className="liquid-glass-self p-6">
         <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-neutral-300">
-            <Check className="w-3.5 h-3.5 text-white" strokeWidth={1.75} />
+          <div className="flex items-center gap-2 text-xs font-medium text-neutral-300">
+            {user ? (
+              <Avatar name={user.first_name} photoUrl={user.photo_url} size="sm" />
+            ) : (
+              <Check className="w-3.5 h-3.5 text-white" strokeWidth={1.75} />
+            )}
             <span>Ваш ответ</span>
           </div>
 

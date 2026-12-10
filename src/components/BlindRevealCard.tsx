@@ -29,14 +29,19 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
 }) => {
   const [nudged, setNudged] = useState(false);
   const [localReaction, setLocalReaction] = useState<string | null>(partnerReaction || null);
+  const [burstKey, setBurstKey] = useState(0);
+  const [showBurst, setShowBurst] = useState(false);
 
   React.useEffect(() => {
     setLocalReaction(partnerReaction || null);
   }, [partnerReaction, partnerAnswer]);
 
   const handleReactClick = async (emoji: string) => {
-    tg.haptic.impact('light');
+    tg.haptic.impact(emoji === '🔥' ? 'heavy' : 'light');
     setLocalReaction(emoji);
+    setBurstKey((k) => k + 1);
+    setShowBurst(true);
+    setTimeout(() => setShowBurst(false), 1400);
     if (onReact) {
       await onReact(emoji);
     }
@@ -63,8 +68,46 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
         myAnswer.trim().toLowerCase() === partnerAnswer.trim().toLowerCase()
     );
 
+    const reactionCardClass =
+      localReaction === '🔥'
+        ? 'react-card-fire'
+        : localReaction === '❤️'
+        ? 'react-card-heart'
+        : localReaction === '😂'
+        ? 'react-card-laugh'
+        : localReaction === '🥺'
+        ? 'react-card-soft'
+        : '';
+
+    const particleSymbol =
+      localReaction === '🔥'
+        ? '🔥'
+        : localReaction === '❤️'
+        ? '💗'
+        : localReaction === '😂'
+        ? '✨'
+        : localReaction === '🥺'
+        ? '💫'
+        : null;
+
     return (
-      <div className="liquid-glass-partner p-6 relative overflow-hidden transition-all duration-300 animate-fadeIn">
+      <div className={`liquid-glass-partner p-6 relative overflow-hidden transition-all duration-300 animate-fadeIn ${reactionCardClass}`}>
+        {showBurst && particleSymbol && (
+          <div key={burstKey} className="pointer-events-none absolute inset-0 overflow-hidden z-10">
+            {localReaction === '🔥' && (
+              <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-orange-500/20 via-amber-500/10 to-transparent animate-pulse" />
+            )}
+            {[12, 28, 48, 66, 84].map((leftPct, idx) => (
+              <span
+                key={idx}
+                style={{ left: `${leftPct}%`, bottom: '14%', animationDelay: `${idx * 90}ms` }}
+                className="absolute text-base animate-react-particle select-none"
+              >
+                {particleSymbol}
+              </span>
+            ))}
+          </div>
+        )}
         <div className="flex items-center justify-between mb-3.5">
           <div className="flex items-center gap-2.5">
             <Avatar

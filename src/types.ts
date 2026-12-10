@@ -41,6 +41,11 @@ export interface TodayQuestionResponse {
   isRevealed: boolean;
   partnerReaction?: string | null;
   myReaction?: string | null;
+  myRating?: number | null;
+  pendingCustomQuestion?: {
+    questionText: string;
+    scheduledFor: string | null;
+  } | null;
   streak?: number;
   recoverableStreak?: number;
   missedDaysCount?: number;

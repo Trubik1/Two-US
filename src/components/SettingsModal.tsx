@@ -197,19 +197,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="font-semibold text-sm text-white truncate">
                   {user.first_name} {user.last_name || ''}
                 </div>
-                <div className="text-xs text-neutral-400">
-                  ID: {user.id} {user.username ? `@${user.username}` : ''}
-                </div>
+                {user.username && (
+                  <div className="text-xs text-neutral-400 truncate">
+                    @{user.username}
+                  </div>
+                )}
               </div>
-              <span className="text-[10px] text-neutral-300 bg-white/[0.08] border border-white/[0.12] px-2.5 py-0.5 rounded-full font-medium">
-                Активен
-              </span>
             </div>
 
             {/* Daily Reminders Toggle */}
             <div className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.10] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <Bell className="w-4 h-4 text-neutral-300" strokeWidth={1.5} />
+                <Bell className="w-4 h-4 text-neutral-300 shrink-0" strokeWidth={1.5} />
                 <div>
                   <div className="text-xs font-semibold text-white">Напоминания в боте</div>
                   <div className="text-[11px] text-neutral-400">О новых вопросах дня</div>
@@ -218,12 +217,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 onClick={handleToggleNotif}
                 disabled={notifSaving}
-                className={`w-11 h-6 rounded-full transition-colors p-0.5 flex items-center ${
-                  notificationsEnabled ? 'bg-white justify-end' : 'bg-white/15 justify-start'
+                className={`relative w-11 h-6 rounded-full transition-colors duration-300 p-0.5 flex items-center shrink-0 ${
+                  notificationsEnabled ? 'bg-white' : 'bg-white/15'
                 }`}
                 aria-label="Переключить напоминания"
               >
-                <span className={`w-5 h-5 rounded-full transition-transform ${notificationsEnabled ? 'bg-black' : 'bg-neutral-300'}`} />
+                <span
+                  className={`w-5 h-5 rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    notificationsEnabled ? 'translate-x-5 bg-black' : 'translate-x-0 bg-neutral-300'
+                  }`}
+                />
               </button>
             </div>
 
@@ -233,21 +236,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={() => setSubView('privacy')}
                 className="py-2.5 px-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[11px] font-medium text-neutral-300 flex items-center justify-center gap-1 transition-colors"
               >
-                <FileText className="w-3.5 h-3.5" />
+                <FileText className="w-3.5 h-3.5 shrink-0" />
                 <span>Приватность</span>
               </button>
               <button
                 onClick={() => setSubView('terms')}
                 className="py-2.5 px-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[11px] font-medium text-neutral-300 flex items-center justify-center gap-1 transition-colors"
               >
-                <ScrollText className="w-3.5 h-3.5" />
+                <ScrollText className="w-3.5 h-3.5 shrink-0" />
                 <span>Условия</span>
               </button>
               <button
                 onClick={() => setSubView('support')}
                 className="py-2.5 px-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[11px] font-medium text-neutral-300 flex items-center justify-center gap-1 transition-colors"
               >
-                <HelpCircle className="w-3.5 h-3.5" />
+                <HelpCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>Поддержка</span>
               </button>
             </div>

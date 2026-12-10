@@ -30,6 +30,40 @@ export function toMoscowDateStr(isoOrDate) {
   return new Date(d.getTime() + 3 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
+export function getTomorrowMoscowDateStr(nowMs = Date.now()) {
+  return toMoscowDateStr(nowMs + 24 * 3600 * 1000);
+}
+
+export function getMoscowHour(nowMs = Date.now()) {
+  return new Date(nowMs + 3 * 3600 * 1000).getUTCHours();
+}
+
+export function getShuffledOrderNums(pairId, totalCount) {
+  const count = Math.max(1, Number(totalCount) || 160);
+  const arr = Array.from({ length: count }, (_, i) => i + 1);
+  // FNV-1a hash of pairId -> Mulberry32 PRNG -> deterministic Fisher-Yates shuffle
+  let h = 2166136261;
+  const str = String(pairId || 'default');
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  let seed = h >>> 0;
+  const rand = () => {
+    seed += 0x6D2B79F5;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
 export function computeStreak(pairAnswers, userId, partnerId, nowMs = Date.now(), recoveryDays = []) {
   return computeStreakStatus(pairAnswers, userId, partnerId, recoveryDays.map((d) => ({ recovered_day: d })), nowMs).streak;
 }

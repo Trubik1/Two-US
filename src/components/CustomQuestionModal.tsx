@@ -10,7 +10,7 @@ interface CustomQuestionModalProps {
   isOpen: boolean;
   onClose: () => void;
   user: User;
-  onQuestionSent: () => void;
+  onQuestionSent: (message?: string) => void;
 }
 
 export const CustomQuestionModal: React.FC<CustomQuestionModalProps> = ({
@@ -55,7 +55,8 @@ export const CustomQuestionModal: React.FC<CustomQuestionModalProps> = ({
       if (res.ok) {
         tg.haptic.notification('success');
         fireSparkleHeart();
-        onQuestionSent();
+        setQuestionText('');
+        onQuestionSent(res.message);
         onClose();
       } else {
         setError(res.error || 'Ошибка отправки вопроса');

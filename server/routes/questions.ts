@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import crypto from 'node:crypto';
 import { db } from '../db.js';
 import { sendTelegramNotification } from '../telegram.js';
-import { ALLOWED_REACTIONS, computeStreak, computeStreakStatus, escapeHtml, toMoscowDateStr } from '../../tgcloud/lib/security.js';
+import { ALLOWED_REACTIONS, computeStreak, computeStreakStatus, escapeHtml, getShuffledOrderNums, getTomorrowMoscowDateStr, toMoscowDateStr } from '../../tgcloud/lib/security.js';
 
 export const questionsRouter = Router();
 
@@ -67,7 +67,16 @@ questionsRouter.get('/today', (req: Request, res: Response) => {
           is_custom: true,
         };
       } else {
-        const effectiveIndex = ((idxOverride - 1) % freeCount) + 1;
+        const dueScheduled = db.prepare(`
+          SELECT * FROM custom_questions WHERE pair_id = ? AND status = 'scheduled' ORDER BY id ASC LIMIT 1
+        `).get(pair.id) as any;
+        if (dueScheduled && (!dueScheduled.scheduled_for || dueScheduled.scheduled_for <= todayDay)) {
+          db.prepare(`UPDATE custom_questions SET status = 'active' WHERE id = ?`).run(dueScheduled.id);
+          return loadCurrentState(idxOverride);
+        }
+
+        const shuffled = getShuffledOrderNums(pair.id, freeCount);
+        const effectiveIndex = shuffled[((idxOverride - 1) % shuffled.length + shuffled.length) % shuffled.length];
         const q = db.prepare(`
           SELECT q.id, q.pack_id, q.question_text, q.order_num, p.title as pack_title, p.icon as pack_icon
           FROM questions q
@@ -138,6 +147,12 @@ questionsRouter.get('/today', (req: Request, res: Response) => {
     const totalAnswered = new Set(allPairAnswers.map((a) => a.question_id)).size;
     const streakInfo = computeStreakStatus(allPairAnswers, user.id, partnerId, pairRecoveries);
 
+    const scheduledCustom = db.prepare(`
+      SELECT question_text, scheduled_for FROM custom_questions
+      WHERE pair_id = ? AND status = 'scheduled' AND creator_user_id = ?
+      ORDER BY id ASC LIMIT 1
+    `).get(pair.id, user.id) as any;
+
     res.json({
       ok: true,
       question: currentQuestion,
@@ -147,6 +162,10 @@ questionsRouter.get('/today', (req: Request, res: Response) => {
       isRevealed,
       partnerReaction: isRevealed ? (state.partnerRow?.reaction || null) : null,
       myReaction: isRevealed ? (state.myRow?.reaction || null) : null,
+      myRating: isRevealed ? (state.myRow?.rating || null) : null,
+      pendingCustomQuestion: scheduledCustom
+        ? { questionText: scheduledCustom.question_text, scheduledFor: scheduledCustom.scheduled_for }
+        : null,
       streak: streakInfo.streak,
       recoverableStreak: streakInfo.recoverableStreak,
       missedDaysCount: streakInfo.missedDays.length,
@@ -556,12 +575,41 @@ questionsRouter.get('/pack/:packId', (req: Request, res: Response) => {
   }
 });
 
-// Custom secret question from user
+// Rate question interest (1-10) after both answers revealed
+questionsRouter.post('/rate', (req: Request, res: Response) => {
+  try {
+    const userId = Number(req.body?.userId);
+    const questionId = Number(req.body?.questionId);
+    const rating = Number(req.body?.rating);
+    if (!userId || !questionId || !Number.isInteger(rating) || rating < 1 || rating > 10) {
+      return res.status(400).json({ ok: false, error: 'Оценка должна быть от 1 до 10' });
+    }
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+    if (!user || !user.pair_id) return res.status(400).json({ ok: false, error: 'Пользователь не в паре' });
+    const pair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(user.pair_id) as any;
+    const partnerId = pair ? (pair.user1_id === user.id ? pair.user2_id : pair.user1_id) : null;
+
+    const myAns = db.prepare('SELECT * FROM answers WHERE pair_id = ? AND question_id = ? AND user_id = ?').get(pair.id, questionId, user.id) as any;
+    const partnerAns = partnerId ? db.prepare('SELECT * FROM answers WHERE pair_id = ? AND question_id = ? AND user_id = ?').get(pair.id, questionId, partnerId) as any : null;
+    if (!myAns || !partnerAns) {
+      return res.status(400).json({ ok: false, error: 'Оценить вопрос можно после раскрытия обоих ответов' });
+    }
+    db.prepare('UPDATE answers SET rating = ? WHERE id = ?').run(rating, myAns.id);
+    res.json({ ok: true, rating });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Custom secret question from user (immediate if today has 0 answers, else scheduled for tomorrow)
 questionsRouter.post('/custom', async (req: Request, res: Response) => {
   try {
     const { userId, questionText } = req.body;
     if (!userId || !questionText?.trim()) {
       return res.status(400).json({ ok: false, error: 'Вопрос не может быть пустым' });
+    }
+    if (questionText.trim().length > 200) {
+      return res.status(400).json({ ok: false, error: 'Вопрос не должен превышать 200 символов' });
     }
 
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
@@ -569,22 +617,36 @@ questionsRouter.post('/custom', async (req: Request, res: Response) => {
       return res.status(400).json({ ok: false, error: 'Пользователь не в паре' });
     }
 
+    const todayStr = toMoscowDateStr(Date.now());
+    const pairAnswersToday = (db.prepare('SELECT created_at FROM answers WHERE pair_id = ?').all(user.pair_id) as any[])
+      .filter((a) => toMoscowDateStr(a.created_at) === todayStr);
+    const hasAnyAnswerToday = pairAnswersToday.length > 0;
+    const tomorrowStr = getTomorrowMoscowDateStr(Date.now());
+    const status = hasAnyAnswerToday ? 'scheduled' : 'active';
+    const scheduledFor = hasAnyAnswerToday ? tomorrowStr : null;
+
     db.prepare(`
-      INSERT INTO custom_questions (pair_id, creator_user_id, question_text, status)
-      VALUES (?, ?, ?, 'active')
-    `).run(user.pair_id, user.id, questionText.trim());
+      INSERT INTO custom_questions (pair_id, creator_user_id, question_text, status, scheduled_for)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(user.pair_id, user.id, questionText.trim(), status, scheduledFor);
 
     const pair = db.prepare('SELECT * FROM pairs WHERE id = ?').get(user.pair_id) as any;
     const partnerId = pair.user1_id === user.id ? pair.user2_id : pair.user1_id;
 
-    if (partnerId) {
+    if (partnerId && !hasAnyAnswerToday) {
       await sendTelegramNotification(
         partnerId,
-        `💌 <b>Секретный вопрос!</b>\n\n${user.first_name} задал(а) тебе личный кастомный вопрос со слепым ответом! Зайди в приложение, чтобы ответить! 🔒`
+        `💌 <b>Секретный вопрос!</b>\n\n${escapeHtml(user.first_name)} задал(а) тебе личный вопрос со слепым ответом! Зайди в приложение, чтобы ответить! 🔒`
       );
     }
 
-    res.json({ ok: true, message: 'Секретный вопрос отправлен!' });
+    res.json({
+      ok: true,
+      scheduledFor,
+      message: hasAnyAnswerToday
+        ? 'Сегодня уже есть ответ — ваш тайный вопрос появится завтра!'
+        : 'Секретный вопрос уже активен на сегодня!',
+    });
   } catch (err: any) {
     res.status(500).json({ ok: false, error: err.message });
   }

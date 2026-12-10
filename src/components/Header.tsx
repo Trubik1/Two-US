@@ -71,34 +71,27 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="text-[11px] text-neutral-400 font-medium flex items-center gap-1.5 mt-0.5">
               {partner ? (
                 <>
-                  <span>{durationText}</span>
-                  <span className="text-neutral-600">·</span>
-                  <span>{totalAnswered} в архиве</span>
                   {streak >= 1 ? (
-                    <>
-                      <span className="text-neutral-600">·</span>
-                      <button
-                        onClick={onOpenStreak}
-                        aria-label="Открыть серию дней"
-                        className="text-amber-300 font-semibold hover:text-amber-200 active:scale-95 transition-all inline-flex items-center gap-0.5"
-                      >
-                        <span>🔥</span>
-                        <span>{streak} дн.</span>
-                      </button>
-                    </>
+                    <button
+                      onClick={onOpenStreak}
+                      aria-label="Открыть серию дней"
+                      className="text-amber-300 font-semibold hover:text-amber-200 active:scale-95 transition-all inline-flex items-center gap-0.5"
+                    >
+                      <span>🔥</span>
+                      <span>{streak} дн.</span>
+                    </button>
                   ) : recoverableStreak >= 1 && onRecoverStreak ? (
-                    <>
-                      <span className="text-neutral-600">·</span>
-                      <button
-                        onClick={onRecoverStreak}
-                        aria-label="Восстановить серию"
-                        className="text-sky-300 font-semibold hover:text-sky-200 active:scale-95 transition-all inline-flex items-center gap-0.5"
-                      >
-                        <span>🧊</span>
-                        <span>Спасти {recoverableStreak} дн.</span>
-                      </button>
-                    </>
-                  ) : null}
+                    <button
+                      onClick={onRecoverStreak}
+                      aria-label="Восстановить серию"
+                      className="text-sky-300 font-semibold hover:text-sky-200 active:scale-95 transition-all inline-flex items-center gap-0.5"
+                    >
+                      <span>🧊</span>
+                      <span>Спасти {recoverableStreak} дн.</span>
+                    </button>
+                  ) : (
+                    <span className="text-neutral-500">Серия: 0 дн.</span>
+                  )}
                 </>
               ) : (
                 <span className="text-neutral-400">Ссылка для пары готова</span>

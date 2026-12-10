@@ -19,6 +19,11 @@ interface DailyQuestionViewProps {
   isRevealed: boolean;
   partnerReaction?: string | null;
   myReaction?: string | null;
+  myRating?: number | null;
+  pendingCustomQuestion?: {
+    questionText: string;
+    scheduledFor: string | null;
+  } | null;
   streak?: number;
   recoverableStreak?: number;
   missedDaysCount?: number;
@@ -26,20 +31,30 @@ interface DailyQuestionViewProps {
   pairIndex: number;
   onAnswerSubmitted: (answer: string) => Promise<void>;
   onReact?: (reaction: string) => Promise<void>;
+  onRateQuestion?: (rating: number) => Promise<void>;
   onRecoverStreak?: () => Promise<void>;
   onTriggerMarathon: () => void;
   onOpenStore: () => void;
 }
 
-function getCountdownToMidnight(): string {
-  const now = new Date();
-  const midnight = new Date(now);
-  midnight.setHours(24, 0, 0, 0);
-  const diffSec = Math.max(0, Math.floor((midnight.getTime() - now.getTime()) / 1000));
-  const h = String(Math.floor(diffSec / 3600)).padStart(2, '0');
-  const m = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
-  const s = String(diffSec % 60).padStart(2, '0');
-  return `${h}:${m}:${s}`;
+function getCountdownToMoscowMidnight(): { formatted: string; hours: number; mins: number } {
+  const nowMs = Date.now();
+  const mskNow = new Date(nowMs + 3 * 60 * 60 * 1000);
+  const nextMskMidnight = Date.UTC(
+    mskNow.getUTCFullYear(),
+    mskNow.getUTCMonth(),
+    mskNow.getUTCDate() + 1,
+    0, 0, 0
+  ) - 3 * 60 * 60 * 1000;
+  const diffSec = Math.max(0, Math.floor((nextMskMidnight - nowMs) / 1000));
+  const hours = Math.floor(diffSec / 3600);
+  const mins = Math.floor((diffSec % 3600) / 60);
+  const secs = diffSec % 60;
+  return {
+    formatted: `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`,
+    hours,
+    mins,
+  };
 }
 
 export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
@@ -52,6 +67,8 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
   isRevealed,
   partnerReaction,
   myReaction,
+  myRating = null,
+  pendingCustomQuestion = null,
   streak = 0,
   recoverableStreak = 0,
   missedDaysCount = 0,
@@ -59,21 +76,28 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
   pairIndex,
   onAnswerSubmitted,
   onReact,
+  onRateQuestion,
   onRecoverStreak,
   onTriggerMarathon,
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [marathonLoading, setMarathonLoading] = useState(false);
   const [recovering, setRecovering] = useState(false);
-  const [countdown, setCountdown] = useState(getCountdownToMidnight);
+  const [localRating, setLocalRating] = useState<number | null>(myRating);
+  const [ratingSaving, setRatingSaving] = useState(false);
+  const [countdown, setCountdown] = useState(getCountdownToMoscowMidnight);
 
   useEffect(() => {
-    if (!isRevealed) return;
+    setLocalRating(myRating ?? null);
+  }, [myRating, question.id]);
+
+  useEffect(() => {
+    if (!isRevealed && !pendingCustomQuestion) return;
     const timer = setInterval(() => {
-      setCountdown(getCountdownToMidnight());
+      setCountdown(getCountdownToMoscowMidnight());
     }, 1000);
     return () => clearInterval(timer);
-  }, [isRevealed]);
+  }, [isRevealed, pendingCustomQuestion]);
 
   const handleSubmit = async (text: string) => {
     setIsSubmitting(true);
@@ -167,7 +191,7 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
                 Следующий вопрос через
               </div>
               <div className="text-xl font-bold tracking-wider text-white font-mono tabular-nums mt-0.5">
-                {countdown}
+                {countdown.formatted}
               </div>
             </div>
           </div>
@@ -189,6 +213,21 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
         </div>
       )}
 
+      {/* 1b. Scheduled Secret Question Countdown Banner */}
+      {pendingCustomQuestion && (
+        <div className="liquid-glass p-4 border border-amber-400/25 bg-amber-500/[0.06] flex flex-col gap-1">
+          <div className="text-xs font-semibold text-amber-200 flex items-center justify-between gap-2">
+            <span>💌 Тайный вопрос запланирован</span>
+            <span className="font-mono text-[11px] text-amber-300">
+              через {String(countdown.hours).padStart(2, '0')} ч. {String(countdown.mins).padStart(2, '0')} мин.
+            </span>
+          </div>
+          <p className="text-[11px] text-neutral-300 line-clamp-2 italic">
+            «{pendingCustomQuestion.questionText}»
+          </p>
+        </div>
+      )}
+
       {/* 2. Today's Question Card */}
       <DailyQuestionCard question={question} pairIndex={pairIndex} />
 
@@ -199,6 +238,7 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
           isRevealed={isRevealed}
           myReaction={myReaction}
           partnerName={partner?.first_name}
+          user={user}
           onSubmit={handleSubmit}
           isLoading={isSubmitting}
         />
@@ -222,6 +262,50 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
           onNudgePartner={() => api.nudgePartner(user.id)}
         />
       </div>
+
+      {/* 5. Question Interest Rating (1–10) after reveal */}
+      {isRevealed && onRateQuestion && (
+        <div className="liquid-glass-soft p-4 flex flex-col gap-2.5 border border-white/10">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-neutral-300">
+              Насколько интересен вопрос?
+            </span>
+            {localRating !== null && (
+              <span className="text-xs font-semibold text-amber-300">
+                {localRating} / 10
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-10 gap-1">
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((val) => {
+              const active = localRating === val;
+              return (
+                <button
+                  key={val}
+                  disabled={ratingSaving}
+                  onClick={async () => {
+                    tg.haptic.selection();
+                    setLocalRating(val);
+                    setRatingSaving(true);
+                    try {
+                      await onRateQuestion(val);
+                    } finally {
+                      setRatingSaving(false);
+                    }
+                  }}
+                  className={`h-8 rounded-lg text-xs font-semibold transition-all active:scale-90 ${
+                    active
+                      ? 'bg-white text-black shadow-sm scale-105'
+                      : 'bg-white/[0.05] text-neutral-300 border border-white/10 hover:bg-white/12'
+                  }`}
+                >
+                  {val}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

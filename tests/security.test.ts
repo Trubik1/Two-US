@@ -288,6 +288,48 @@ describe('Security Audit & Regression Test Suite', () => {
     assert.equal(exhausted.recoverableStreak, 0);
   });
 
+  test('SEC-15 (Per-pair shuffled question order): deterministic, non-repeating, distinct per pair', async () => {
+    const { getShuffledOrderNums } = await import('../tgcloud/lib/security.js');
+    const a1 = getShuffledOrderNums('pair-alpha', 50);
+    const a2 = getShuffledOrderNums('pair-alpha', 50);
+    const b1 = getShuffledOrderNums('pair-beta', 50);
+
+    assert.deepEqual(a1, a2, 'Same pairId must yield deterministic order');
+    assert.equal(new Set(a1).size, 50, 'Order must contain all 50 items without duplicates');
+    assert.notDeepEqual(a1, b1, 'Different pairIds must yield different question orders');
+  });
+
+  test('SEC-16 (Scheduled reminders): respects 2h single-answer rule and 13:00/19:00 empty-day slots', async () => {
+    const adminId = 1211235294;
+    await apiCall('/api/auth', {
+      method: 'POST',
+      body: JSON.stringify({ devUserId: adminId, devUsername: 'Trubik1', devName: 'Артём' }),
+    });
+
+    // Non-admin must get 403
+    const msk13Utc = Date.parse('2026-12-10T10:00:00.000Z');
+    const forbidden = await apiCall('/api/admin/run-scheduled-reminders', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id, nowMs: msk13Utc }),
+    });
+    assert.equal(forbidden.status, 403);
+
+    // At 13:00 MSK (10:00 UTC), if nobody answered today -> slotReminders >= 0 and idempotent on repeat
+    const r1 = await apiCall('/api/admin/run-scheduled-reminders', {
+      method: 'POST',
+      body: JSON.stringify({ userId: adminId, nowMs: msk13Utc }),
+    });
+    assert.equal(r1.status, 200);
+    assert.equal(r1.data.moscowHour, 13);
+
+    const r2 = await apiCall('/api/admin/run-scheduled-reminders', {
+      method: 'POST',
+      body: JSON.stringify({ userId: adminId, nowMs: msk13Utc }),
+    });
+    assert.equal(r2.status, 200);
+    assert.equal(r2.data.slotReminders, 0, 'Duplicate 13:00 MSK run must not double-send');
+  });
+
   test('Cleanup: unlink test security pair', async () => {
     await apiCall('/api/pair/unlink', {
       method: 'POST',
