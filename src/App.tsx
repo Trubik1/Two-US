@@ -18,7 +18,7 @@ import { Avatar } from './components/Avatar.js';
 import { formatRelationshipDuration } from './utils/date.js';
 import { Calendar, Edit3, Check } from 'lucide-react';
 import lottie from 'lottie-web';
-import pairHeartAnimation from './assets/lottie/emoji_5292185863780851546.json';
+import pairHeartAnimation from './assets/lottie/emoji_5291965600678044272.json';
 
 const PairHeartLottie: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -33,7 +33,13 @@ const PairHeartLottie: React.FC = () => {
     });
     return () => anim.destroy();
   }, []);
-  return <div ref={containerRef} className="w-8 h-8 shrink-0" aria-hidden="true" />;
+  return (
+    <div
+      ref={containerRef}
+      className="w-11 h-11 -mx-1.5 z-10 shrink-0 drop-shadow-[0_0_12px_rgba(244,63,94,0.45)]"
+      aria-hidden="true"
+    />
+  );
 };
 
 export const App: React.FC = () => {
@@ -601,7 +607,7 @@ export const App: React.FC = () => {
                       Ваша пара
                     </h2>
                     <div className="flex items-center gap-3.5 p-4 rounded-2xl bg-white/[0.04] border border-white/12 shadow-sm">
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center shrink-0">
                         <Avatar
                           name={user.first_name}
                           photoUrl={user.photo_url}

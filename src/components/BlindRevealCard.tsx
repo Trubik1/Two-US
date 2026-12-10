@@ -42,7 +42,8 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
     setLocalReaction(emoji);
     setBurstKey((k) => k + 1);
     setShowBurst(true);
-    setTimeout(() => setShowBurst(false), emoji === '🔥' ? 2000 : 1750);
+    const hideDelay = emoji === '😂' ? 2750 : emoji === '🔥' ? 2350 : 1500;
+    setTimeout(() => setShowBurst(false), hideDelay);
     if (onReact) {
       await onReact(emoji);
     }
@@ -122,7 +123,32 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
               </>
             )}
 
-            {(localReaction === '🔥' || localReaction === '😂' || localReaction === '🥺') && (
+            {localReaction === '🥺' && (
+              <>
+                <span
+                  style={{ left: '50%', top: '48%' }}
+                  className="absolute text-2xl animate-soft-emoji select-none drop-shadow-[0_0_12px_rgba(167,139,250,0.55)]"
+                >
+                  🥺
+                </span>
+                {[
+                  { tx: '-30px', ty: '-26px', sym: '✨' },
+                  { tx: '30px', ty: '-24px', sym: '💫' },
+                  { tx: '-26px', ty: '22px', sym: '💫' },
+                  { tx: '26px', ty: '22px', sym: '✨' },
+                ].map((s, idx) => (
+                  <span
+                    key={idx}
+                    style={{ left: '50%', top: '48%', ['--tx' as any]: s.tx, ['--ty' as any]: s.ty }}
+                    className="absolute text-[11px] animate-heart-shard select-none"
+                  >
+                    {s.sym}
+                  </span>
+                ))}
+              </>
+            )}
+
+            {(localReaction === '🔥' || localReaction === '😂') && (
               <ReactionEffectCanvas reaction={localReaction} burstKey={burstKey} />
             )}
           </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
 interface ReactionEffectCanvasProps {
-  reaction: '🔥' | '😂' | '🥺';
+  reaction: '🔥' | '😂';
   burstKey: number;
 }
 
@@ -13,7 +13,7 @@ interface Particle {
   size: number;
   life: number;
   maxLife: number;
-  kind: 'flame' | 'ember' | 'confetti' | 'star' | 'orb';
+  kind: 'ember' | 'confetti';
   color: string;
   angle: number;
   spin: number;
@@ -43,52 +43,17 @@ export const ReactionEffectCanvas: React.FC<ReactionEffectCanvasProps> = ({ reac
 
     const particles: Particle[] = [];
     const startTime = performance.now();
-    const duration = reaction === '🔥' ? 1800 : 1650;
+    const duration = reaction === '🔥' ? 2150 : 2500;
     let lastTime = startTime;
     let rafId = 0;
-
-    const spawnFire = (elapsed: number, dt: number) => {
-      const progress = Math.min(1, elapsed / 1250);
-      if (elapsed > 1450) return;
-
-      // Flame front sweeps organically from bottom-right (🔥 button) across the entire card
-      const originX = w * 0.88;
-      const originY = h * 0.85;
-      const frontX = originX - progress * (w * 0.98);
-      const spreadY = h * (0.32 + progress * 0.78);
-
-      const count = Math.ceil(dt * 95);
-      for (let i = 0; i < count; i++) {
-        const t = Math.random();
-        const px = frontX + t * (originX - frontX + 26);
-        const edgeFactor = 1 - Math.abs(px - (frontX + originX) * 0.5) / (w * 0.65);
-        const py = originY - Math.random() * spreadY * Math.max(0.25, edgeFactor) + (Math.random() - 0.5) * 18;
-        const isEmber = Math.random() < 0.28;
-        const flameColors = ['#fff7ed', '#fde047', '#fb923c', '#f97316', '#ea580c'];
-        particles.push({
-          x: Math.max(4, Math.min(w - 4, px)),
-          y: Math.max(8, Math.min(h - 6, py)),
-          vx: (Math.random() - 0.65) * 28,
-          vy: -(38 + Math.random() * 68),
-          size: isEmber ? 1.5 + Math.random() * 2.2 : 9 + Math.random() * 14,
-          life: 0,
-          maxLife: isEmber ? 0.55 + Math.random() * 0.45 : 0.38 + Math.random() * 0.34,
-          kind: isEmber ? 'ember' : 'flame',
-          color: flameColors[Math.floor(Math.random() * flameColors.length)],
-          angle: (Math.random() - 0.5) * 0.4,
-          spin: (Math.random() - 0.5) * 2,
-          wobblePhase: Math.random() * Math.PI * 2,
-        });
-      }
-    };
 
     const initConfetti = () => {
       const originX = w * 0.75;
       const originY = h * 0.84;
       const colors = ['#fde047', '#fb7185', '#38bdf8', '#a78bfa', '#ffffff', '#fb923c'];
-      for (let i = 0; i < 42; i++) {
+      for (let i = 0; i < 46; i++) {
         const angle = -Math.PI * (0.28 + Math.random() * 0.62);
-        const speed = 130 + Math.random() * 190;
+        const speed = 120 + Math.random() * 170;
         particles.push({
           x: originX + (Math.random() - 0.5) * 18,
           y: originY,
@@ -96,57 +61,111 @@ export const ReactionEffectCanvas: React.FC<ReactionEffectCanvasProps> = ({ reac
           vy: Math.sin(angle) * speed,
           size: 4 + Math.random() * 4.5,
           life: 0,
-          maxLife: 1.05 + Math.random() * 0.5,
+          maxLife: 1.65 + Math.random() * 0.6,
           kind: 'confetti',
           color: colors[Math.floor(Math.random() * colors.length)],
           angle: Math.random() * Math.PI * 2,
-          spin: (Math.random() - 0.5) * 11,
-          wobblePhase: Math.random() * Math.PI * 2,
-        });
-      }
-    };
-
-    const initSoftMist = () => {
-      const originX = w * 0.81;
-      const originY = h * 0.84;
-      const orbColors = ['rgba(167,139,250,0.45)', 'rgba(125,211,252,0.4)', 'rgba(240,171,252,0.35)'];
-      for (let i = 0; i < 24; i++) {
-        const isOrb = i < 10;
-        const spreadAngle = -Math.PI * (0.2 + Math.random() * 0.75);
-        const speed = isOrb ? 45 + Math.random() * 55 : 55 + Math.random() * 85;
-        particles.push({
-          x: originX + (Math.random() - 0.5) * 24,
-          y: originY,
-          vx: Math.cos(spreadAngle) * speed,
-          vy: Math.sin(spreadAngle) * speed,
-          size: isOrb ? 14 + Math.random() * 18 : 3 + Math.random() * 4.5,
-          life: 0,
-          maxLife: 1.15 + Math.random() * 0.45,
-          kind: isOrb ? 'orb' : 'star',
-          color: isOrb ? orbColors[i % orbColors.length] : '#e0f2fe',
-          angle: Math.random() * Math.PI,
-          spin: (Math.random() - 0.5) * 2,
+          spin: (Math.random() - 0.5) * 9,
           wobblePhase: Math.random() * Math.PI * 2,
         });
       }
     };
 
     if (reaction === '😂') initConfetti();
-    if (reaction === '🥺') initSoftMist();
 
-    const drawStar = (cx: number, cy: number, r: number, alpha: number, color: string) => {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 2;
-        ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-        ctx.lineTo(cx + Math.cos(a + Math.PI / 4) * (r * 0.32), cy + Math.sin(a + Math.PI / 4) * (r * 0.32));
+    const drawCornerBurn = (elapsed: number, dt: number) => {
+      // Burn sweeps diagonally from bottom-right corner (w, h) to top-left (0, 0)
+      const sweepT = Math.min(1, elapsed / 1550);
+      const fadeOut = elapsed > 1550 ? Math.max(0, 1 - (elapsed - 1550) / 600) : 1;
+      const easeSweep = 1 - Math.pow(1 - sweepT, 2);
+      const maxDiag = Math.hypot(w, h) * 1.15;
+      const frontDist = 26 + easeSweep * maxDiag;
+
+      // Burn line equation: distance from (w, h) projected along unit diagonal (-w, -h)/hypot
+      const ux = -w / Math.hypot(w, h);
+      const uy = -h / Math.hypot(w, h);
+      // Perpendicular vector
+      const px = -uy;
+      const py = ux;
+
+      // Build jagged burning edge points across the card
+      const steps = 36;
+      const span = Math.hypot(w, h);
+      const edgePts: Array<{ x: number; y: number }> = [];
+      for (let i = 0; i <= steps; i++) {
+        const s = (i / steps - 0.5) * span * 1.3;
+        const wobble =
+          Math.sin(i * 0.9 + elapsed * 0.015) * 7 +
+          Math.cos(i * 1.7 - elapsed * 0.022) * 4;
+        const d = frontDist + wobble;
+        edgePts.push({
+          x: w + ux * d + px * s,
+          y: h + uy * d + py * s,
+        });
       }
+
+      // 1. Charred/heated amber-red wash behind the burn edge (from corner to edgePts)
+      ctx.save();
+      ctx.globalAlpha = fadeOut;
+      ctx.beginPath();
+      ctx.moveTo(edgePts[0].x, edgePts[0].y);
+      for (let i = 1; i < edgePts.length; i++) {
+        ctx.lineTo(edgePts[i].x, edgePts[i].y);
+      }
+      ctx.lineTo(w + 180, h + 180);
       ctx.closePath();
+
+      const washGrad = ctx.createLinearGradient(w, h, w + ux * frontDist, h + uy * frontDist);
+      washGrad.addColorStop(0, 'rgba(67, 20, 7, 0.25)');
+      washGrad.addColorStop(0.65, 'rgba(154, 52, 18, 0.32)');
+      washGrad.addColorStop(0.92, 'rgba(234, 88, 12, 0.45)');
+      washGrad.addColorStop(1, 'rgba(253, 224, 71, 0.6)');
+      ctx.fillStyle = washGrad;
       ctx.fill();
+
+      // 2. Glowing molten burn line right along edgePts
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.beginPath();
+      ctx.moveTo(edgePts[0].x, edgePts[0].y);
+      for (let i = 1; i < edgePts.length; i++) {
+        ctx.lineTo(edgePts[i].x, edgePts[i].y);
+      }
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.78)';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.92)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
       ctx.restore();
+
+      // 3. Spawn crisp sparks right along the visible portion of the burn edge
+      if (elapsed < 1650) {
+        const visiblePts = edgePts.filter((pt) => pt.x >= -10 && pt.x <= w + 10 && pt.y >= -10 && pt.y <= h + 10);
+        if (visiblePts.length > 0) {
+          const sparkCount = Math.ceil(dt * 52);
+          const sparkColors = ['#fef08a', '#fbbf24', '#fb923c', '#f97316'];
+          for (let i = 0; i < sparkCount; i++) {
+            const pt = visiblePts[Math.floor(Math.random() * visiblePts.length)];
+            particles.push({
+              x: pt.x + (Math.random() - 0.5) * 6,
+              y: pt.y + (Math.random() - 0.5) * 6,
+              vx: (Math.random() - 0.65) * 32,
+              vy: -(32 + Math.random() * 58),
+              size: 1.3 + Math.random() * 2,
+              life: 0,
+              maxLife: 0.4 + Math.random() * 0.45,
+              kind: 'ember',
+              color: sparkColors[Math.floor(Math.random() * sparkColors.length)],
+              angle: 0,
+              spin: 0,
+              wobblePhase: Math.random() * Math.PI * 2,
+            });
+          }
+        }
+      }
     };
 
     const tick = (now: number) => {
@@ -157,7 +176,7 @@ export const ReactionEffectCanvas: React.FC<ReactionEffectCanvasProps> = ({ reac
       ctx.clearRect(0, 0, w, h);
 
       if (reaction === '🔥') {
-        spawnFire(elapsed, dt);
+        drawCornerBurn(elapsed, dt);
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         for (let i = particles.length - 1; i >= 0; i--) {
@@ -168,27 +187,14 @@ export const ReactionEffectCanvas: React.FC<ReactionEffectCanvasProps> = ({ reac
             continue;
           }
           const t = p.life / p.maxLife;
-          p.x += (p.vx + Math.sin(p.life * 14 + p.wobblePhase) * 18) * dt;
+          p.x += (p.vx + Math.sin(p.life * 16 + p.wobblePhase) * 14) * dt;
           p.y += p.vy * dt;
-
-          const alpha = t < 0.2 ? t / 0.2 : Math.max(0, 1 - (t - 0.2) / 0.8);
-          if (p.kind === 'ember') {
-            ctx.globalAlpha = alpha * 0.95;
-            ctx.fillStyle = p.color;
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, p.size * (1 - t * 0.4), 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            const r = p.size * (1 - t * 0.45);
-            const grad = ctx.createRadialGradient(p.x, p.y + r * 0.25, r * 0.1, p.x, p.y, r);
-            grad.addColorStop(0, `rgba(255, 247, 214, ${alpha * 0.68})`);
-            grad.addColorStop(0.45, `rgba(249, 115, 22, ${alpha * 0.42})`);
-            grad.addColorStop(1, 'rgba(220, 38, 38, 0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.ellipse(p.x, p.y, r * 0.72, r * 1.15, p.angle, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          const alpha = t < 0.15 ? t / 0.15 : Math.max(0, 1 - (t - 0.15) / 0.85);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * (1 - t * 0.45), 0, Math.PI * 2);
+          ctx.fill();
         }
         ctx.restore();
       } else if (reaction === '😂') {
@@ -200,51 +206,21 @@ export const ReactionEffectCanvas: React.FC<ReactionEffectCanvasProps> = ({ reac
             continue;
           }
           const t = p.life / p.maxLife;
-          p.vy += 240 * dt;
-          p.vx *= 0.985;
+          p.vy += 145 * dt;
+          p.vx *= 0.988;
           p.x += p.vx * dt;
           p.y += p.vy * dt;
           p.angle += p.spin * dt;
-          const alpha = t < 0.7 ? 0.95 : Math.max(0, (1 - t) / 0.3);
+          const alpha = t < 0.72 ? 0.95 : Math.max(0, (1 - t) / 0.28);
 
           ctx.save();
           ctx.globalAlpha = alpha;
           ctx.translate(p.x, p.y);
           ctx.rotate(p.angle);
           ctx.fillStyle = p.color;
-          const tilt = Math.cos(p.life * 10 + p.wobblePhase);
+          const tilt = Math.cos(p.life * 9 + p.wobblePhase);
           ctx.fillRect(-p.size * 0.5, -p.size * 0.28 * tilt, p.size, Math.max(1.5, Math.abs(p.size * 0.55 * tilt)));
           ctx.restore();
-        }
-      } else if (reaction === '🥺') {
-        for (let i = particles.length - 1; i >= 0; i--) {
-          const p = particles[i];
-          p.life += dt;
-          if (p.life >= p.maxLife) {
-            particles.splice(i, 1);
-            continue;
-          }
-          const t = p.life / p.maxLife;
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          p.vx *= 0.97;
-          p.vy *= 0.97;
-          const alpha = t < 0.25 ? t / 0.25 : Math.max(0, (1 - t) / 0.75);
-
-          if (p.kind === 'orb') {
-            ctx.save();
-            ctx.globalAlpha = alpha * 0.85;
-            const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
-            grad.addColorStop(0, p.color);
-            grad.addColorStop(1, 'rgba(167,139,250,0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-          } else {
-            drawStar(p.x, p.y, p.size * (0.7 + 0.3 * Math.sin(p.life * 8)), alpha, p.color);
-          }
         }
       }
 
