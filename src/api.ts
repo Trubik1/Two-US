@@ -659,4 +659,64 @@ export const api = {
     } catch {}
     return { ok: false, error: 'Ошибка рассылки напоминаний' };
   },
+
+  async adminListQuestions(userId: number): Promise<{ ok: boolean; packs?: any[]; questions?: any[]; error?: string }> {
+    try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('admin', { action: 'list_questions', userId });
+      }
+      const res = await fetch(`${API_BASE}/admin/questions?userId=${userId}`);
+      return res.json();
+    } catch {
+      return { ok: false, error: 'Не удалось загрузить вопросы' };
+    }
+  },
+
+  async adminCreateQuestion(userId: number, packId: string, questionText: string): Promise<{ ok: boolean; question?: any; message?: string; error?: string }> {
+    try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('admin', { action: 'create_question', userId, packId, questionText });
+      }
+      const res = await fetch(`${API_BASE}/admin/create-question`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, packId, questionText }),
+      });
+      return res.json();
+    } catch {
+      return { ok: false, error: 'Не удалось создать вопрос' };
+    }
+  },
+
+  async adminUpdateQuestion(userId: number, questionId: number, questionText: string): Promise<{ ok: boolean; message?: string; error?: string }> {
+    try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('admin', { action: 'update_question', userId, questionId, questionText });
+      }
+      const res = await fetch(`${API_BASE}/admin/update-question`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, questionId, questionText }),
+      });
+      return res.json();
+    } catch {
+      return { ok: false, error: 'Не удалось обновить вопрос' };
+    }
+  },
+
+  async adminDeleteQuestion(userId: number, questionId: number): Promise<{ ok: boolean; message?: string; error?: string }> {
+    try {
+      if (isServerlessEnvironment()) {
+        return await callServerless('admin', { action: 'delete_question', userId, questionId });
+      }
+      const res = await fetch(`${API_BASE}/admin/delete-question`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, questionId }),
+      });
+      return res.json();
+    } catch {
+      return { ok: false, error: 'Не удалось удалить вопрос' };
+    }
+  },
 };

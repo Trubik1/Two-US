@@ -448,6 +448,44 @@ describe('Couple Q&A Automated Test Suite', () => {
     assert.equal(todayRes.data.pendingCustomQuestion?.questionText, 'Наш тайный вопрос на завтра?');
   });
 
+  test('16d. Admin questions manager: list, create, update, and delete (blocking answered questions)', async () => {
+    const listRes = await apiCall(`/api/admin/questions?userId=${user1Id}`, { method: 'GET' });
+    assert.equal(listRes.status, 200);
+    assert.equal(listRes.data.ok, true);
+    assert.ok(listRes.data.questions.length >= 160);
+
+    // Create new question in daily_free
+    const createRes = await apiCall('/api/admin/create-question', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id, packId: 'daily_free', questionText: 'Тестовый вопрос админа?' }),
+    });
+    assert.equal(createRes.status, 200);
+    const createdId = createRes.data.question.id;
+
+    // Update created question
+    const updRes = await apiCall('/api/admin/update-question', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id, questionId: createdId, questionText: 'Обновлённый вопрос админа!' }),
+    });
+    assert.equal(updRes.status, 200);
+
+    // Delete created (unanswered) question
+    const delRes = await apiCall('/api/admin/delete-question', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id, questionId: createdId }),
+    });
+    assert.equal(delRes.status, 200);
+
+    // Block deleting an already-answered question
+    const todayRes = await apiCall(`/api/questions/today?userId=${user1Id}`, { method: 'GET' });
+    const answeredQId = todayRes.data.question.id;
+    const blockedDel = await apiCall('/api/admin/delete-question', {
+      method: 'POST',
+      body: JSON.stringify({ userId: user1Id, questionId: answeredQId }),
+    });
+    assert.equal(blockedDel.status, 400);
+  });
+
   test('17. Admin unlinks/resets pair: accounts become free to test again', async () => {
     const { status, data } = await apiCall('/api/admin/reset-pair', {
       method: 'POST',

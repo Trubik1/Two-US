@@ -13,6 +13,11 @@ import {
   ChevronLeft,
   ChevronRight,
   BellRing,
+  BookOpen,
+  Pencil,
+  Trash2,
+  Plus,
+  Search,
 } from 'lucide-react';
 import { User, Pair } from '../types.js';
 import { api } from '../api.js';
@@ -41,11 +46,22 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   onRefreshData,
   onTestStreakAnimation,
 }) => {
-  const [activeTab, setActiveTab] = useState<'controls' | 'directory'>('controls');
+  const [activeTab, setActiveTab] = useState<'controls' | 'directory' | 'questions'>('controls');
   const [stats, setStats] = useState<any>(null);
   const [analytics, setAnalytics] = useState<any>(null);
   const [pairsList, setPairsList] = useState<any[]>([]);
   const [usersList, setUsersList] = useState<any[]>([]);
+  const [questionsList, setQuestionsList] = useState<any[]>([]);
+  const [packsList, setPacksList] = useState<any[]>([]);
+  const [qPackFilter, setQPackFilter] = useState<string>('all');
+  const [qSearch, setQSearch] = useState<string>('');
+  const [qLoading, setQLoading] = useState<boolean>(false);
+  const [editingQId, setEditingQId] = useState<number | null>(null);
+  const [editingQText, setEditingQText] = useState<string>('');
+  const [confirmDeleteQId, setConfirmDeleteQId] = useState<number | null>(null);
+  const [showAddQ, setShowAddQ] = useState<boolean>(false);
+  const [newQPackId, setNewQPackId] = useState<string>('daily_free');
+  const [newQText, setNewQText] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [testReaction, setTestReaction] = useState<string | null>(null);
   const [targetQuestionIndex, setTargetQuestionIndex] = useState<number>(pair?.current_question_index || 1);
@@ -71,6 +87,74 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
         if (res.users) setUsersList(res.users);
       }
     } catch {}
+  };
+
+  const loadQuestions = async () => {
+    setQLoading(true);
+    try {
+      const res = await api.adminListQuestions(user.id);
+      if (res.ok) {
+        if (res.questions) setQuestionsList(res.questions);
+        if (res.packs) setPacksList(res.packs);
+      } else {
+        notifyError(res.error || 'Ошибка загрузки вопросов');
+      }
+    } finally {
+      setQLoading(false);
+    }
+  };
+
+  const handleSaveQuestion = async (qId: number) => {
+    if (!editingQText.trim()) return notifyError('Текст вопроса не может быть пустым');
+    setQLoading(true);
+    try {
+      const res = await api.adminUpdateQuestion(user.id, qId, editingQText.trim());
+      if (res.ok) {
+        setEditingQId(null);
+        notifySuccess('Вопрос обновлён');
+        await loadQuestions();
+        onRefreshData();
+      } else {
+        notifyError(res.error || 'Ошибка обновления');
+      }
+    } finally {
+      setQLoading(false);
+    }
+  };
+
+  const handleCreateQuestion = async () => {
+    if (!newQText.trim()) return notifyError('Введите текст вопроса');
+    setQLoading(true);
+    try {
+      const res = await api.adminCreateQuestion(user.id, newQPackId, newQText.trim());
+      if (res.ok) {
+        setNewQText('');
+        setShowAddQ(false);
+        notifySuccess(res.message || 'Вопрос добавлен');
+        await loadQuestions();
+      } else {
+        notifyError(res.error || 'Ошибка добавления');
+      }
+    } finally {
+      setQLoading(false);
+    }
+  };
+
+  const handleDeleteQuestion = async (qId: number) => {
+    setQLoading(true);
+    try {
+      const res = await api.adminDeleteQuestion(user.id, qId);
+      if (res.ok) {
+        setConfirmDeleteQId(null);
+        notifySuccess('Вопрос удалён');
+        await loadQuestions();
+      } else {
+        setConfirmDeleteQId(null);
+        notifyError(res.error || 'Не удалось удалить');
+      }
+    } finally {
+      setQLoading(false);
+    }
   };
 
   const notifySuccess = (msg: string) => {
@@ -300,31 +384,45 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
         )}
 
         {/* Tabs */}
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/10">
+        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/10">
           <button
             onClick={() => setActiveTab('controls')}
-            className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+            className={`py-2 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
               activeTab === 'controls'
                 ? 'bg-white text-black'
                 : 'text-neutral-400 hover:text-white'
             }`}
           >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>Моя пара</span>
+            <Sliders className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Моя пара</span>
           </button>
           <button
             onClick={() => {
               setActiveTab('directory');
               loadStats();
             }}
-            className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+            className={`py-2 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
               activeTab === 'directory'
                 ? 'bg-white text-black'
                 : 'text-neutral-400 hover:text-white'
             }`}
           >
-            <Users className="w-3.5 h-3.5" />
-            <span>Юзеры и пары</span>
+            <Users className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Юзеры</span>
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab('questions');
+              loadQuestions();
+            }}
+            className={`py-2 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+              activeTab === 'questions'
+                ? 'bg-white text-black'
+                : 'text-neutral-400 hover:text-white'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Вопросы</span>
           </button>
         </div>
 
@@ -395,7 +493,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   max={160}
                   value={targetQuestionIndex}
                   onChange={(e) => setTargetQuestionIndex(Number(e.target.value))}
-                  className="w-20 px-2.5 py-2 text-center rounded-xl bg-black/50 border border-white/14 text-xs font-semibold text-white outline-none"
+                  className="w-20 px-2 py-2 text-center rounded-xl bg-black/50 border border-white/14 text-xs font-semibold text-white outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
                 <button
                   onClick={() => handleSetQuestion(targetQuestionIndex + 1)}
@@ -507,7 +605,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               <span>Расформировать текущую пару</span>
             </button>
           </div>
-        ) : (
+        ) : activeTab === 'directory' ? (
           <div className="flex flex-col gap-4">
             {/* Pairs Directory */}
             <div className="flex flex-col gap-2">
@@ -570,6 +668,210 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 </div>
               ))}
             </div>
+          </div>
+        ) : (
+          /* Tab 3: Questions Manager */
+          <div className="flex flex-col gap-3.5">
+            {/* Search & Add Button */}
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                <input
+                  type="text"
+                  value={qSearch}
+                  onChange={(e) => setQSearch(e.target.value)}
+                  placeholder="Поиск по тексту или #номеру..."
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-white/[0.04] border border-white/12 text-xs text-white placeholder-neutral-500 outline-none focus:border-white/30"
+                />
+              </div>
+              <button
+                onClick={() => setShowAddQ((v) => !v)}
+                className="px-3 py-2 rounded-xl bg-white text-black text-xs font-semibold flex items-center gap-1 shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Добавить</span>
+              </button>
+            </div>
+
+            {/* Add Question Form */}
+            {showAddQ && (
+              <div className="liquid-glass p-4 flex flex-col gap-2.5 border border-white/15">
+                <select
+                  value={newQPackId}
+                  onChange={(e) => setNewQPackId(e.target.value)}
+                  className="bg-black/65 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                >
+                  {(packsList.length ? packsList : [{ id: 'daily_free', title: 'Вопрос дня' }]).map((p) => (
+                    <option key={p.id} value={p.id} className="bg-[#111115] text-white">
+                      {p.title}
+                    </option>
+                  ))}
+                </select>
+                <textarea
+                  rows={2}
+                  maxLength={300}
+                  value={newQText}
+                  onChange={(e) => setNewQText(e.target.value)}
+                  placeholder="Текст нового вопроса..."
+                  className="w-full p-3 rounded-xl bg-black/50 border border-white/15 text-xs text-white placeholder-neutral-500 outline-none resize-none"
+                />
+                <div className="flex gap-2 justify-end">
+                  <button
+                    onClick={() => setShowAddQ(false)}
+                    className="px-3 py-1.5 rounded-lg bg-white/[0.06] text-xs text-neutral-300"
+                  >
+                    Отмена
+                  </button>
+                  <button
+                    onClick={handleCreateQuestion}
+                    disabled={qLoading || !newQText.trim()}
+                    className="px-3.5 py-1.5 rounded-lg bg-white text-black text-xs font-semibold disabled:opacity-40"
+                  >
+                    Сохранить
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Pack Filter Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <button
+                onClick={() => setQPackFilter('all')}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-medium shrink-0 transition-colors ${
+                  qPackFilter === 'all' ? 'bg-white text-black' : 'bg-white/[0.05] text-neutral-300 border border-white/10'
+                }`}
+              >
+                Все ({questionsList.length})
+              </button>
+              {packsList.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => setQPackFilter(p.id)}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-medium shrink-0 transition-colors ${
+                    qPackFilter === p.id ? 'bg-white text-black' : 'bg-white/[0.05] text-neutral-300 border border-white/10'
+                  }`}
+                >
+                  {p.title}
+                </button>
+              ))}
+            </div>
+
+            {/* Questions List */}
+            {qLoading && questionsList.length === 0 ? (
+              <div className="flex justify-center py-8">
+                <div className="w-6 h-6 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {questionsList
+                  .filter((q) => qPackFilter === 'all' || q.pack_id === qPackFilter)
+                  .filter((q) => {
+                    const s = qSearch.trim().toLowerCase();
+                    if (!s) return true;
+                    return (
+                      q.question_text.toLowerCase().includes(s) ||
+                      `#${q.order_num}`.includes(s) ||
+                      String(q.order_num) === s
+                    );
+                  })
+                  .map((q) => (
+                    <div key={q.id} className="liquid-glass p-3.5 flex flex-col gap-2 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono text-[11px] font-semibold text-white bg-white/[0.08] px-2 py-0.5 rounded-md shrink-0">
+                            #{q.order_num}
+                          </span>
+                          <span className="text-[11px] text-neutral-400 truncate">
+                            {q.pack_title}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {q.avgRating !== null && (
+                            <span className="text-[11px] font-mono text-amber-300">
+                              ⭐ {q.avgRating} ({q.ratingCount})
+                            </span>
+                          )}
+                          <button
+                            onClick={() => {
+                              setEditingQId(q.id);
+                              setEditingQText(q.question_text);
+                              setConfirmDeleteQId(null);
+                            }}
+                            className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white/12 text-neutral-300 hover:text-white"
+                            aria-label="Редактировать вопрос"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => {
+                              setConfirmDeleteQId(confirmDeleteQId === q.id ? null : q.id);
+                              setEditingQId(null);
+                            }}
+                            className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300"
+                            aria-label="Удалить вопрос"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {editingQId === q.id ? (
+                        <div className="flex flex-col gap-2 pt-1">
+                          <textarea
+                            rows={2}
+                            maxLength={300}
+                            value={editingQText}
+                            onChange={(e) => setEditingQText(e.target.value)}
+                            className="w-full p-2.5 rounded-xl bg-black/55 border border-white/20 text-xs text-white outline-none resize-none"
+                          />
+                          <div className="flex gap-2 justify-end">
+                            <button
+                              onClick={() => setEditingQId(null)}
+                              className="px-3 py-1 rounded-lg bg-white/[0.06] text-neutral-300"
+                            >
+                              Отмена
+                            </button>
+                            <button
+                              onClick={() => handleSaveQuestion(q.id)}
+                              disabled={qLoading}
+                              className="px-3 py-1 rounded-lg bg-white text-black font-semibold"
+                            >
+                              Сохранить
+                            </button>
+                          </div>
+                        </div>
+                      ) : confirmDeleteQId === q.id ? (
+                        <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25">
+                          <span className="text-[11px] text-rose-200">
+                            {q.answerCount > 0
+                              ? `Уже есть ответы (${q.answerCount}) — удаление заблокировано`
+                              : 'Удалить этот вопрос?'}
+                          </span>
+                          <div className="flex gap-1.5 shrink-0">
+                            <button
+                              onClick={() => setConfirmDeleteQId(null)}
+                              className="px-2.5 py-1 rounded-lg bg-white/[0.08] text-neutral-200"
+                            >
+                              Отмена
+                            </button>
+                            {q.answerCount === 0 && (
+                              <button
+                                onClick={() => handleDeleteQuestion(q.id)}
+                                disabled={qLoading}
+                                className="px-2.5 py-1 rounded-lg bg-rose-500 text-white font-semibold"
+                              >
+                                Удалить
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-neutral-200 leading-relaxed">{q.question_text}</p>
+                      )}
+                    </div>
+                  ))}
+              </div>
+            )}
           </div>
         )}
       </div>

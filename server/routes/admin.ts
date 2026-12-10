@@ -387,3 +387,110 @@ adminRouter.post('/run-scheduled-reminders', async (req: Request, res: Response)
     res.status(500).json({ ok: false, error: err.message });
   }
 });
+
+// 10. Questions manager: list, create, update, delete
+adminRouter.get('/questions', (_req: Request, res: Response) => {
+  try {
+    const allPacks = db.prepare('SELECT * FROM question_packs').all() as any[];
+    const packMap = new Map(allPacks.map((p) => [p.id, p]));
+    const allQuestions = db.prepare('SELECT * FROM questions ORDER BY pack_id ASC, order_num ASC').all() as any[];
+    const allAnswers = db.prepare('SELECT question_id, rating FROM answers').all() as any[];
+
+    const statsByQ = new Map<number, { answerCount: number; ratingSum: number; ratingCount: number }>();
+    for (const a of allAnswers) {
+      const st = statsByQ.get(a.question_id) || { answerCount: 0, ratingSum: 0, ratingCount: 0 };
+      st.answerCount += 1;
+      const r = Number(a.rating);
+      if (Number.isInteger(r) && r >= 1 && r <= 10) {
+        st.ratingSum += r;
+        st.ratingCount += 1;
+      }
+      statsByQ.set(a.question_id, st);
+    }
+
+    res.json({
+      ok: true,
+      packs: allPacks,
+      questions: allQuestions.map((q) => {
+        const st = statsByQ.get(q.id);
+        return {
+          ...q,
+          pack_title: packMap.get(q.pack_id)?.title || q.pack_id,
+          answerCount: st?.answerCount || 0,
+          ratingCount: st?.ratingCount || 0,
+          avgRating: st && st.ratingCount > 0 ? Number((st.ratingSum / st.ratingCount).toFixed(1)) : null,
+        };
+      }),
+    });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+adminRouter.post('/create-question', (req: Request, res: Response) => {
+  try {
+    const { packId, questionText } = req.body;
+    const trimmed = questionText?.trim();
+    if (!packId || !trimmed) {
+      return res.status(400).json({ ok: false, error: 'Укажите пак и текст вопроса' });
+    }
+    if (trimmed.length > 300) {
+      return res.status(400).json({ ok: false, error: 'Вопрос не должен превышать 300 символов' });
+    }
+    const maxRow = db.prepare('SELECT MAX(order_num) as maxOrder FROM questions WHERE pack_id = ?').get(packId) as any;
+    const nextOrder = (maxRow?.maxOrder || 0) + 1;
+    const info = db.prepare('INSERT INTO questions (pack_id, question_text, order_num) VALUES (?, ?, ?)').run(packId, trimmed, nextOrder);
+    const created = db.prepare('SELECT * FROM questions WHERE id = ?').get(info.lastInsertRowid);
+    res.json({ ok: true, question: created, message: `Вопрос #${nextOrder} добавлен` });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+adminRouter.post('/update-question', (req: Request, res: Response) => {
+  try {
+    const questionId = Number(req.body?.questionId);
+    const trimmed = req.body?.questionText?.trim();
+    if (!questionId || !trimmed) {
+      return res.status(400).json({ ok: false, error: 'Укажите questionId и текст вопроса' });
+    }
+    if (trimmed.length > 300) {
+      return res.status(400).json({ ok: false, error: 'Вопрос не должен превышать 300 символов' });
+    }
+    const existing = db.prepare('SELECT * FROM questions WHERE id = ?').get(questionId);
+    if (!existing) {
+      return res.status(404).json({ ok: false, error: 'Вопрос не найден' });
+    }
+    db.prepare('UPDATE questions SET question_text = ? WHERE id = ?').run(trimmed, questionId);
+    res.json({ ok: true, message: 'Вопрос обновлён' });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+adminRouter.post('/delete-question', (req: Request, res: Response) => {
+  try {
+    const questionId = Number(req.body?.questionId);
+    if (!questionId) {
+      return res.status(400).json({ ok: false, error: 'questionId required' });
+    }
+    const existing = db.prepare('SELECT * FROM questions WHERE id = ?').get(questionId) as any;
+    if (!existing) {
+      return res.status(404).json({ ok: false, error: 'Вопрос не найден' });
+    }
+    const ansCount = (db.prepare('SELECT COUNT(*) as cnt FROM answers WHERE question_id = ?').get(questionId) as any).cnt;
+    if (ansCount > 0) {
+      return res.status(400).json({ ok: false, error: `Нельзя удалить: на вопрос уже есть ответы (${ansCount})` });
+    }
+    db.prepare('DELETE FROM questions WHERE id = ?').run(questionId);
+    const remaining = db.prepare('SELECT id, order_num FROM questions WHERE pack_id = ? ORDER BY order_num ASC').all(existing.pack_id) as any[];
+    for (let i = 0; i < remaining.length; i++) {
+      if (remaining[i].order_num !== i + 1) {
+        db.prepare('UPDATE questions SET order_num = ? WHERE id = ?').run(i + 1, remaining[i].id);
+      }
+    }
+    res.json({ ok: true, message: 'Вопрос удалён' });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});

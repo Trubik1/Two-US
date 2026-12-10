@@ -1,6 +1,6 @@
 import { EndpointError } from 'sdk';
-import { db, eq, and, desc } from 'sdk/db';
-import { users, pairs, answers, purchases, questions, streakRecoveries } from '../schema.js';
+import { db, eq, and, desc, asc } from 'sdk/db';
+import { users, pairs, answers, purchases, questions, questionPacks, streakRecoveries } from '../schema.js';
 import { APP_URL, isAdminUser, randomId, sendTelegramNotification, EFFECTS, toMoscowDateStr, getMoscowHour, computeStreak, escapeHtml } from '../lib/helpers.js';
 
 export default async function (input, ctx) {
@@ -399,6 +399,111 @@ export default async function (input, ctx) {
       slotReminders,
       streakWarnings,
     };
+  }
+
+  if (action === 'list_questions') {
+    const allPacks = await db.select().from(questionPacks).all();
+    const packMap = new Map(allPacks.map((p) => [p.id, p]));
+    const allQuestions = await db.select().from(questions)
+      .orderBy(asc(questions.pack_id), asc(questions.order_num))
+      .all();
+    const allAnswers = await db.select().from(answers).all();
+
+    const statsByQ = new Map();
+    for (const a of allAnswers) {
+      const st = statsByQ.get(a.question_id) || { answerCount: 0, ratingSum: 0, ratingCount: 0 };
+      st.answerCount += 1;
+      const r = Number(a.rating);
+      if (Number.isInteger(r) && r >= 1 && r <= 10) {
+        st.ratingSum += r;
+        st.ratingCount += 1;
+      }
+      statsByQ.set(a.question_id, st);
+    }
+
+    return {
+      ok: true,
+      packs: allPacks,
+      questions: allQuestions.map((q) => {
+        const st = statsByQ.get(q.id);
+        return {
+          ...q,
+          pack_title: packMap.get(q.pack_id)?.title || q.pack_id,
+          answerCount: st?.answerCount || 0,
+          ratingCount: st?.ratingCount || 0,
+          avgRating: st && st.ratingCount > 0 ? Number((st.ratingSum / st.ratingCount).toFixed(1)) : null,
+        };
+      }),
+    };
+  }
+
+  if (action === 'create_question') {
+    const packId = input?.packId;
+    const questionText = input?.questionText?.trim();
+    if (!packId || !questionText) {
+      throw new EndpointError('Укажите пак и текст вопроса', { code: 'BAD_REQUEST' });
+    }
+    if (questionText.length > 300) {
+      throw new EndpointError('Вопрос не должен превышать 300 символов', { code: 'TOO_LONG' });
+    }
+    const existing = await db.select().from(questions)
+      .where(eq(questions.pack_id, packId))
+      .orderBy(asc(questions.order_num))
+      .all();
+    const nextOrder = existing.length > 0 ? Math.max(...existing.map((q) => q.order_num)) + 1 : 1;
+    const inserted = await db.insert(questions).values({
+      pack_id: packId,
+      question_text: questionText,
+      order_num: nextOrder,
+    }).returning().get();
+
+    return { ok: true, question: inserted, message: `Вопрос #${nextOrder} добавлен` };
+  }
+
+  if (action === 'update_question') {
+    const questionId = Number(input?.questionId);
+    const questionText = input?.questionText?.trim();
+    if (!questionId || !questionText) {
+      throw new EndpointError('Укажите questionId и текст вопроса', { code: 'BAD_REQUEST' });
+    }
+    if (questionText.length > 300) {
+      throw new EndpointError('Вопрос не должен превышать 300 символов', { code: 'TOO_LONG' });
+    }
+    const existing = await db.select().from(questions).where(eq(questions.id, questionId)).get();
+    if (!existing) {
+      throw new EndpointError('Вопрос не найден', { code: 'NOT_FOUND' });
+    }
+    await db.update(questions)
+      .set({ question_text: questionText })
+      .where(eq(questions.id, questionId))
+      .run();
+    return { ok: true, message: 'Вопрос обновлён' };
+  }
+
+  if (action === 'delete_question') {
+    const questionId = Number(input?.questionId);
+    if (!questionId) {
+      throw new EndpointError('questionId required', { code: 'BAD_REQUEST' });
+    }
+    const existing = await db.select().from(questions).where(eq(questions.id, questionId)).get();
+    if (!existing) {
+      throw new EndpointError('Вопрос не найден', { code: 'NOT_FOUND' });
+    }
+    const ansList = await db.select().from(answers).where(eq(answers.question_id, questionId)).all();
+    if (ansList.length > 0) {
+      throw new EndpointError(`Нельзя удалить: на вопрос уже есть ответы (${ansList.length})`, { code: 'HAS_ANSWERS' });
+    }
+    await db.delete(questions).where(eq(questions.id, questionId)).run();
+    const remaining = await db.select().from(questions)
+      .where(eq(questions.pack_id, existing.pack_id))
+      .orderBy(asc(questions.order_num))
+      .all();
+    for (let i = 0; i < remaining.length; i++) {
+      if (remaining[i].order_num !== i + 1) {
+        await db.update(questions).set({ order_num: i + 1 }).where(eq(questions.id, remaining[i].id)).run();
+      }
+    }
+    return { ok: true, message: 'Вопрос удалён' };
   }
 
   throw new EndpointError('Unknown admin action', { code: 'UNKNOWN_ACTION' });
