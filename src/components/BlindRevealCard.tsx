@@ -3,6 +3,7 @@ import { Lock, Check, Bell, Clock } from 'lucide-react';
 import { User } from '../types.js';
 import { tg } from '../utils/telegram.js';
 import { Avatar } from './Avatar.js';
+import { ReactionEffectCanvas } from './ReactionEffectCanvas.js';
 
 interface BlindRevealCardProps {
   partner: User | null;
@@ -41,7 +42,7 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
     setLocalReaction(emoji);
     setBurstKey((k) => k + 1);
     setShowBurst(true);
-    setTimeout(() => setShowBurst(false), 1400);
+    setTimeout(() => setShowBurst(false), emoji === '🔥' ? 2000 : 1750);
     if (onReact) {
       await onReact(emoji);
     }
@@ -121,39 +122,8 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
               </>
             )}
 
-            {localReaction === '🔥' && (
-              <>
-                <div
-                  className="absolute -bottom-16 -right-16 w-[170%] h-[170%] rounded-full animate-fire-ignite"
-                  style={{
-                    background:
-                      'radial-gradient(circle at 82% 82%, rgba(249,115,22,0.42) 0%, rgba(245,158,11,0.22) 34%, rgba(251,146,60,0.08) 58%, transparent 76%)',
-                  }}
-                />
-                {[62, 72, 82, 90].map((leftPct, idx) => (
-                  <span
-                    key={idx}
-                    style={{ left: `${leftPct}%`, bottom: '12%', animationDelay: `${idx * 130}ms` }}
-                    className="absolute text-sm animate-react-particle select-none"
-                  >
-                    🔥
-                  </span>
-                ))}
-              </>
-            )}
-
-            {(localReaction === '😂' || localReaction === '🥺') && particleSymbol && (
-              <>
-                {[18, 38, 60, 80].map((leftPct, idx) => (
-                  <span
-                    key={idx}
-                    style={{ left: `${leftPct}%`, bottom: '14%', animationDelay: `${idx * 90}ms` }}
-                    className="absolute text-base animate-react-particle select-none"
-                  >
-                    {particleSymbol}
-                  </span>
-                ))}
-              </>
+            {(localReaction === '🔥' || localReaction === '😂' || localReaction === '🥺') && (
+              <ReactionEffectCanvas reaction={localReaction} burstKey={burstKey} />
             )}
           </div>
         )}
