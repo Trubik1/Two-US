@@ -18,6 +18,7 @@ import { User, Pair } from '../types.js';
 import { api } from '../api.js';
 import { tg } from '../utils/telegram.js';
 import { fireHeartsExplosion } from '../utils/confetti.js';
+import { BlindRevealCard } from './BlindRevealCard.js';
 
 interface AdminPanelModalProps {
   isOpen: boolean;
@@ -46,6 +47,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   const [pairsList, setPairsList] = useState<any[]>([]);
   const [usersList, setUsersList] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [testReaction, setTestReaction] = useState<string | null>(null);
   const [targetQuestionIndex, setTargetQuestionIndex] = useState<number>(pair?.current_question_index || 1);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -356,6 +358,24 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   )}
                 </>
               )}
+            </div>
+
+            {/* Reaction Animation Test Card */}
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-semibold text-neutral-300 px-1">
+                Тест анимации реакций
+              </span>
+              <BlindRevealCard
+                partner={partner || { id: 0, first_name: 'Партнёр' }}
+                partnerAnswered={true}
+                partnerAnswer="Тестовый ответ для проверки анимации реакций (нажми на ❤️ или 🔥)"
+                isRevealed={true}
+                myAnswer="Мой ответ"
+                partnerReaction={testReaction}
+                onReact={(emoji) => {
+                  setTestReaction(emoji);
+                }}
+              />
             </div>
 
             {/* Question Switcher */}

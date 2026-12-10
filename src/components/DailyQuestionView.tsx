@@ -85,6 +85,7 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
   const [recovering, setRecovering] = useState(false);
   const [localRating, setLocalRating] = useState<number | null>(myRating);
   const [ratingSaving, setRatingSaving] = useState(false);
+  const [justRated, setJustRated] = useState<number | null>(null);
   const [countdown, setCountdown] = useState(getCountdownToMoscowMidnight);
 
   useEffect(() => {
@@ -266,12 +267,18 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
       {/* 5. Question Interest Rating (1–10) after reveal */}
       {isRevealed && onRateQuestion && (
         <div className="liquid-glass-soft p-4 flex flex-col gap-2.5 border border-white/10">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-neutral-300">
-              Насколько интересен вопрос?
-            </span>
+          <div className="flex items-start justify-between gap-2">
+            <div className="text-xs font-medium text-neutral-200 leading-snug">
+              Насколько интересен вопрос?{' '}
+              <span className="text-[11px] text-neutral-400 font-normal">
+                (поможет подбирать более интересные вопросы)
+              </span>
+            </div>
             {localRating !== null && (
-              <span className="text-xs font-semibold text-amber-300">
+              <span
+                key={`badge-${localRating}`}
+                className="shrink-0 text-xs font-semibold text-amber-300 animate-rating-pop"
+              >
                 {localRating} / 10
               </span>
             )}
@@ -279,6 +286,7 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
           <div className="grid grid-cols-10 gap-1">
             {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((val) => {
               const active = localRating === val;
+              const popped = justRated === val;
               return (
                 <button
                   key={val}
@@ -286,6 +294,8 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
                   onClick={async () => {
                     tg.haptic.selection();
                     setLocalRating(val);
+                    setJustRated(val);
+                    setTimeout(() => setJustRated((cur) => (cur === val ? null : cur)), 500);
                     setRatingSaving(true);
                     try {
                       await onRateQuestion(val);
@@ -293,9 +303,9 @@ export const DailyQuestionView: React.FC<DailyQuestionViewProps> = ({
                       setRatingSaving(false);
                     }
                   }}
-                  className={`h-8 rounded-lg text-xs font-semibold transition-all active:scale-90 ${
+                  className={`h-8 rounded-lg text-xs font-semibold transition-all duration-200 active:scale-90 ${
                     active
-                      ? 'bg-white text-black shadow-sm scale-105'
+                      ? `bg-white text-black shadow-sm scale-105 ${popped ? 'animate-rating-pop' : ''}`
                       : 'bg-white/[0.05] text-neutral-300 border border-white/10 hover:bg-white/12'
                   }`}
                 >

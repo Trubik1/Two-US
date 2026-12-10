@@ -92,20 +92,69 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
 
     return (
       <div className={`liquid-glass-partner p-6 relative overflow-hidden transition-all duration-300 animate-fadeIn ${reactionCardClass}`}>
-        {showBurst && particleSymbol && (
+        {showBurst && (
           <div key={burstKey} className="pointer-events-none absolute inset-0 overflow-hidden z-10">
-            {localReaction === '🔥' && (
-              <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-orange-500/20 via-amber-500/10 to-transparent animate-pulse" />
+            {localReaction === '❤️' && (
+              <>
+                <span
+                  style={{ left: '50%', top: '48%' }}
+                  className="absolute text-3xl animate-heart-grow-pop select-none drop-shadow-[0_0_16px_rgba(244,63,94,0.65)]"
+                >
+                  ❤️
+                </span>
+                {[
+                  { tx: '-38px', ty: '-36px', sym: '💗' },
+                  { tx: '38px', ty: '-34px', sym: '💗' },
+                  { tx: '-46px', ty: '14px', sym: '✨' },
+                  { tx: '46px', ty: '14px', sym: '✨' },
+                  { tx: '0px', ty: '-48px', sym: '💖' },
+                  { tx: '0px', ty: '36px', sym: '💗' },
+                ].map((s, idx) => (
+                  <span
+                    key={idx}
+                    style={{ left: '50%', top: '48%', ['--tx' as any]: s.tx, ['--ty' as any]: s.ty }}
+                    className="absolute text-xs animate-heart-shard select-none"
+                  >
+                    {s.sym}
+                  </span>
+                ))}
+              </>
             )}
-            {[12, 28, 48, 66, 84].map((leftPct, idx) => (
-              <span
-                key={idx}
-                style={{ left: `${leftPct}%`, bottom: '14%', animationDelay: `${idx * 90}ms` }}
-                className="absolute text-base animate-react-particle select-none"
-              >
-                {particleSymbol}
-              </span>
-            ))}
+
+            {localReaction === '🔥' && (
+              <>
+                <div
+                  className="absolute -bottom-16 -right-16 w-[170%] h-[170%] rounded-full animate-fire-ignite"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 82% 82%, rgba(249,115,22,0.42) 0%, rgba(245,158,11,0.22) 34%, rgba(251,146,60,0.08) 58%, transparent 76%)',
+                  }}
+                />
+                {[62, 72, 82, 90].map((leftPct, idx) => (
+                  <span
+                    key={idx}
+                    style={{ left: `${leftPct}%`, bottom: '12%', animationDelay: `${idx * 130}ms` }}
+                    className="absolute text-sm animate-react-particle select-none"
+                  >
+                    🔥
+                  </span>
+                ))}
+              </>
+            )}
+
+            {(localReaction === '😂' || localReaction === '🥺') && particleSymbol && (
+              <>
+                {[18, 38, 60, 80].map((leftPct, idx) => (
+                  <span
+                    key={idx}
+                    style={{ left: `${leftPct}%`, bottom: '14%', animationDelay: `${idx * 90}ms` }}
+                    className="absolute text-base animate-react-particle select-none"
+                  >
+                    {particleSymbol}
+                  </span>
+                ))}
+              </>
+            )}
           </div>
         )}
         <div className="flex items-center justify-between mb-3.5">
@@ -132,8 +181,7 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
         </p>
 
         {onReact && (
-          <div className="mt-4 pt-3 border-t border-white/8 flex items-center justify-between gap-2">
-            <span className="text-[11px] text-neutral-400">Реакция на ответ</span>
+          <div className="mt-4 pt-3 border-t border-white/8 flex items-center justify-end gap-2">
             <div className="flex items-center gap-1.5">
               {REACTIONS.map((emoji) => {
                 const isActive = localReaction === emoji;
