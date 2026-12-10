@@ -88,15 +88,15 @@ export const ReactionEffectCanvas: React.FC<ReactionEffectCanvasProps> = ({ reac
       const px = -uy;
       const py = ux;
 
-      // Build jagged burning edge points across the card
-      const steps = 36;
-      const span = Math.hypot(w, h);
+      // Build jagged burning edge points extending well beyond all 4 corners
+      const steps = 44;
+      const span = Math.hypot(w, h) * 2.2;
       const edgePts: Array<{ x: number; y: number }> = [];
       for (let i = 0; i <= steps; i++) {
-        const s = (i / steps - 0.5) * span * 1.3;
+        const s = (i / steps - 0.5) * span;
         const wobble =
-          Math.sin(i * 0.9 + elapsed * 0.015) * 7 +
-          Math.cos(i * 1.7 - elapsed * 0.022) * 4;
+          Math.sin(i * 0.85 + elapsed * 0.015) * 8 +
+          Math.cos(i * 1.65 - elapsed * 0.022) * 4.5;
         const d = frontDist + wobble;
         edgePts.push({
           x: w + ux * d + px * s,
@@ -104,7 +104,8 @@ export const ReactionEffectCanvas: React.FC<ReactionEffectCanvasProps> = ({ reac
         });
       }
 
-      // 1. Charred/heated amber-red wash behind the burn edge (from corner to edgePts)
+      // 1. Rich dark charred-fire background behind the burn edge (closed cleanly toward bottom-right)
+      const backOffset = span;
       ctx.save();
       ctx.globalAlpha = fadeOut;
       ctx.beginPath();
@@ -112,14 +113,21 @@ export const ReactionEffectCanvas: React.FC<ReactionEffectCanvasProps> = ({ reac
       for (let i = 1; i < edgePts.length; i++) {
         ctx.lineTo(edgePts[i].x, edgePts[i].y);
       }
-      ctx.lineTo(w + 180, h + 180);
+      ctx.lineTo(edgePts[edgePts.length - 1].x - ux * backOffset, edgePts[edgePts.length - 1].y - uy * backOffset);
+      ctx.lineTo(edgePts[0].x - ux * backOffset, edgePts[0].y - uy * backOffset);
       ctx.closePath();
 
-      const washGrad = ctx.createLinearGradient(w, h, w + ux * frontDist, h + uy * frontDist);
-      washGrad.addColorStop(0, 'rgba(67, 20, 7, 0.25)');
-      washGrad.addColorStop(0.65, 'rgba(154, 52, 18, 0.32)');
-      washGrad.addColorStop(0.92, 'rgba(234, 88, 12, 0.45)');
-      washGrad.addColorStop(1, 'rgba(253, 224, 71, 0.6)');
+      const washGrad = ctx.createLinearGradient(
+        w + ux * Math.max(0, frontDist - 150),
+        h + uy * Math.max(0, frontDist - 150),
+        w + ux * frontDist,
+        h + uy * frontDist
+      );
+      washGrad.addColorStop(0, 'rgba(18, 6, 4, 0.86)');
+      washGrad.addColorStop(0.45, 'rgba(84, 22, 8, 0.82)');
+      washGrad.addColorStop(0.8, 'rgba(194, 65, 12, 0.72)');
+      washGrad.addColorStop(0.95, 'rgba(249, 115, 22, 0.78)');
+      washGrad.addColorStop(1, 'rgba(254, 240, 138, 0.92)');
       ctx.fillStyle = washGrad;
       ctx.fill();
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { User, Pair, Question, TodayQuestionResponse, StoreItem } from './types.js';
 import { api } from './api.js';
 import { tg } from './utils/telegram.js';
@@ -16,31 +16,7 @@ import { StreakCelebrationModal } from './components/StreakCelebrationModal.js';
 import { Avatar } from './components/Avatar.js';
 
 import { formatRelationshipDuration } from './utils/date.js';
-import { Calendar, Edit3, Check } from 'lucide-react';
-import lottie from 'lottie-web';
-import pairHeartAnimation from './assets/lottie/emoji_5291965600678044272.json';
-
-const PairHeartLottie: React.FC = () => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!containerRef.current) return;
-    const anim = lottie.loadAnimation({
-      container: containerRef.current,
-      renderer: 'svg',
-      loop: true,
-      autoplay: true,
-      animationData: pairHeartAnimation,
-    });
-    return () => anim.destroy();
-  }, []);
-  return (
-    <div
-      ref={containerRef}
-      className="w-11 h-11 -mx-1.5 z-10 shrink-0 drop-shadow-[0_0_12px_rgba(244,63,94,0.45)]"
-      aria-hidden="true"
-    />
-  );
-};
+import { Calendar, Edit3, Check, Heart, Flame, MessageCircle, Lock, Sparkles } from 'lucide-react';
 
 export const App: React.FC = () => {
   // User & Pair state
@@ -613,7 +589,9 @@ export const App: React.FC = () => {
                           photoUrl={user.photo_url}
                           size="lg"
                         />
-                        <PairHeartLottie />
+                        <div className="w-7 h-7 -mx-1.5 z-10 rounded-full bg-rose-500/20 border border-rose-400/40 backdrop-blur-md flex items-center justify-center shadow-[0_0_16px_rgba(244,63,94,0.3)] shrink-0">
+                          <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400 animate-heartbeat-slow" />
+                        </div>
                         <Avatar
                           name={partner?.first_name || 'Партнер'}
                           photoUrl={partner?.photo_url}
@@ -746,6 +724,79 @@ export const App: React.FC = () => {
                         </div>
                       )}
                     </div>
+
+                    {/* Couple Stats Grid */}
+                    <div className="grid grid-cols-3 gap-2">
+                      <button
+                        onClick={() => setIsStreakModalOpen(true)}
+                        className="p-3 rounded-2xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.06] transition-colors flex flex-col items-center text-center gap-1"
+                      >
+                        <Flame className="w-4 h-4 text-amber-400" strokeWidth={1.75} />
+                        <span className="text-base font-bold text-white leading-none">{todayData?.streak || 0}</span>
+                        <span className="text-[10px] text-neutral-400">Серия дн.</span>
+                      </button>
+                      <button
+                        onClick={() => setCurrentTab('archive')}
+                        className="p-3 rounded-2xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.06] transition-colors flex flex-col items-center text-center gap-1"
+                      >
+                        <MessageCircle className="w-4 h-4 text-sky-300" strokeWidth={1.75} />
+                        <span className="text-base font-bold text-white leading-none">{todayData?.totalAnswered || 0}</span>
+                        <span className="text-[10px] text-neutral-400">Ответов</span>
+                      </button>
+                      <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-col items-center text-center gap-1">
+                        <Sparkles className="w-4 h-4 text-rose-300" strokeWidth={1.75} />
+                        <span className="text-base font-bold text-white leading-none">{todayData?.daysTogether || 1}</span>
+                        <span className="text-[10px] text-neutral-400">Дней вместе</span>
+                      </div>
+                    </div>
+
+                    {/* Next Relationship Milestone */}
+                    {(() => {
+                      const days = todayData?.daysTogether || 1;
+                      const milestones = [
+                        { target: 7, label: 'Первая неделя' },
+                        { target: 30, label: '1 месяц вместе' },
+                        { target: 50, label: '50 дней вместе' },
+                        { target: 100, label: '100 дней вместе' },
+                        { target: 180, label: 'Полгода вместе' },
+                        { target: 365, label: '1 год вместе' },
+                        { target: 500, label: '500 дней вместе' },
+                        { target: 730, label: '2 года вместе' },
+                        { target: 1000, label: '1000 дней вместе' },
+                      ];
+                      const next = milestones.find((m) => m.target > days) || {
+                        target: Math.ceil((days + 1) / 365) * 365,
+                        label: `${Math.ceil((days + 1) / 365)} г. вместе`,
+                      };
+                      const left = next.target - days;
+                      const pct = Math.min(100, Math.round((days / next.target) * 100));
+                      return (
+                        <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-col gap-2">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-neutral-200">🎯 {next.label}</span>
+                            <span className="text-[11px] text-neutral-400">через {left} дн.</span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-rose-400 to-amber-300 transition-all duration-500"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Quick Couple Action */}
+                    <button
+                      onClick={() => {
+                        tg.haptic.impact('light');
+                        setIsCustomQuestionOpen(true);
+                      }}
+                      className="w-full py-3 px-4 rounded-2xl bg-white/[0.06] hover:bg-white/[0.10] border border-white/14 text-xs font-semibold text-white flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <Lock className="w-3.5 h-3.5 text-amber-300" />
+                      <span>Задать тайный вопрос для {partner?.first_name || 'партнёра'}</span>
+                    </button>
                   </div>
                 </div>
               </div>
