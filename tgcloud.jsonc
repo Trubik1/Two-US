@@ -2,5 +2,11 @@
   "static": {
     "spa": true,
     "source": "dist/client"
+  },
+  "schedules": {
+    "hourly-reminders": {
+      "cron": "0 * * * *",
+      "task": "reminders"
+    }
   }
 }
