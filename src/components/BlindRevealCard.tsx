@@ -57,19 +57,33 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
   const [localReaction, setLocalReaction] = useState<string | null>(partnerReaction || null);
   const [burstKey, setBurstKey] = useState(0);
   const [showBurst, setShowBurst] = useState(false);
+  const burstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   React.useEffect(() => {
     setLocalReaction(partnerReaction || null);
   }, [partnerReaction, partnerAnswer]);
 
+  React.useEffect(() => {
+    return () => {
+      if (burstTimerRef.current) clearTimeout(burstTimerRef.current);
+    };
+  }, []);
+
   const handleReactClick = async (emoji: string) => {
     tg.haptic.impact(emoji === '🔥' ? 'heavy' : 'light');
+    const isSameReaction = localReaction === emoji;
     setLocalReaction(emoji);
     setBurstKey((k) => k + 1);
     setShowBurst(true);
+    if (burstTimerRef.current) {
+      clearTimeout(burstTimerRef.current);
+    }
     const hideDelay = emoji === '🔥' ? 2350 : emoji === '😂' ? 2300 : 1500;
-    setTimeout(() => setShowBurst(false), hideDelay);
-    if (onReact) {
+    burstTimerRef.current = setTimeout(() => {
+      setShowBurst(false);
+      burstTimerRef.current = null;
+    }, hideDelay);
+    if (onReact && !isSameReaction) {
       await onReact(emoji);
     }
   };

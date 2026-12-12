@@ -134,6 +134,9 @@ export function initDatabase() {
     db.exec(`ALTER TABLE answers ADD COLUMN reaction TEXT`);
   } catch {}
   try {
+    db.exec(`ALTER TABLE answers ADD COLUMN reaction_msg_id INTEGER`);
+  } catch {}
+  try {
     db.exec(`ALTER TABLE pack_spins ADD COLUMN spun_by_user_id INTEGER`);
   } catch {}
   try {

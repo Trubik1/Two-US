@@ -54,6 +54,7 @@ export const answers = table('answers', {
   user_id: integer('user_id').notNull(),
   answer_text: text('answer_text').notNull(),
   reaction: text('reaction'),
+  reaction_msg_id: integer('reaction_msg_id'),
   rating: integer('rating'),
   created_at: text('created_at').notNull(),
 }, (t) => ({

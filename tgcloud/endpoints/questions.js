@@ -8,6 +8,7 @@ import {
   calculateDaysTogether,
   computeStreak,
   computeStreakStatus,
+  deleteTelegramMessage,
   escapeHtml,
   getShuffledOrderNums,
   getTomorrowMoscowDateStr,
@@ -424,16 +425,24 @@ export default async function (input, ctx) {
       throw new EndpointError('Реакция доступна только после раскрытия обоих ответов', { code: 'NOT_REVEALED' });
     }
 
-    await db.update(answers)
-      .set({ reaction })
-      .where(eq(answers.id, partnerAns.id))
-      .run();
+    if (partnerAns.reaction === reaction) {
+      return { ok: true, reaction, skipped: true };
+    }
 
-    await sendTelegramNotification(
+    if (partnerAns.reaction_msg_id) {
+      await deleteTelegramMessage(partnerId, partnerAns.reaction_msg_id);
+    }
+
+    const sentMsgId = await sendTelegramNotification(
       partnerId,
       `✨ <b>${escapeHtml(user.first_name)} отреагировал(а) на твой ответ: ${reaction}</b>\n\nЗагляни в Two Us!`,
       { inline_keyboard: [[{ text: '✨ Открыть Two Us', web_app: { url: APP_URL } }]] }
     );
+
+    await db.update(answers)
+      .set({ reaction, reaction_msg_id: sentMsgId })
+      .where(eq(answers.id, partnerAns.id))
+      .run();
 
     return { ok: true, reaction };
   }

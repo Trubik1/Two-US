@@ -138,10 +138,10 @@ export async function sendTelegramNotification(
   chatId: number,
   text: string,
   replyMarkup?: any
-): Promise<boolean> {
+): Promise<number | null> {
   if (!config.telegramBotToken) {
     console.log(`[Mock Telegram Push -> ${chatId}]: ${text}`);
-    return true;
+    return null;
   }
 
   try {
@@ -155,10 +155,29 @@ export async function sendTelegramNotification(
         reply_markup: replyMarkup,
       }),
     });
-    const result = await response.json();
-    return !!result.ok;
+    const result = (await response.json()) as { ok?: boolean; result?: { message_id?: number } };
+    return result.ok && result.result?.message_id ? result.result.message_id : null;
   } catch (err) {
     console.error(`Failed to send notification to ${chatId}:`, err);
+    return null;
+  }
+}
+
+export async function deleteTelegramMessage(chatId: number, messageId: number): Promise<boolean> {
+  if (!config.telegramBotToken || !chatId || !messageId) return false;
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${config.telegramBotToken}/deleteMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        message_id: messageId,
+      }),
+    });
+    const result = (await response.json()) as { ok?: boolean };
+    return Boolean(result.ok);
+  } catch (err) {
+    console.warn(`Failed to delete message ${messageId} in ${chatId}:`, err);
     return false;
   }
 }

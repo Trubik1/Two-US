@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import crypto from 'node:crypto';
 import { db } from '../db.js';
-import { sendTelegramNotification } from '../telegram.js';
+import { deleteTelegramMessage, sendTelegramNotification } from '../telegram.js';
 import { ALLOWED_REACTIONS, computeStreak, computeStreakStatus, escapeHtml, getShuffledOrderNums, getTomorrowMoscowDateStr, toMoscowDateStr } from '../../tgcloud/lib/security.js';
 
 export const questionsRouter = Router();
@@ -420,12 +420,21 @@ questionsRouter.post('/react', async (req: Request, res: Response) => {
       return res.status(400).json({ ok: false, error: 'Реакция доступна только после раскрытия обоих ответов' });
     }
 
-    db.prepare('UPDATE answers SET reaction = ? WHERE id = ?').run(reaction, partnerAns.id);
+    if (partnerAns.reaction === reaction) {
+      return res.json({ ok: true, reaction, skipped: true });
+    }
 
-    await sendTelegramNotification(
+    if (partnerAns.reaction_msg_id) {
+      await deleteTelegramMessage(partnerId, partnerAns.reaction_msg_id);
+    }
+
+    const sentMsgId = await sendTelegramNotification(
       partnerId,
       `✨ <b>${escapeHtml(user.first_name)} отреагировал(а) на твой ответ: ${reaction}</b>\n\nЗагляни в Two Us!`
     );
+
+    db.prepare('UPDATE answers SET reaction = ?, reaction_msg_id = ? WHERE id = ?')
+      .run(reaction, sentMsgId, partnerAns.id);
 
     res.json({ ok: true, reaction });
   } catch (err: any) {

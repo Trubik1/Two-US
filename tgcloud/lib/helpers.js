@@ -21,30 +21,46 @@ export function calculateDaysTogether(pair) {
 }
 
 export async function sendTelegramNotification(chatId, text, replyMarkup, effectId = EFFECTS.HEART) {
-  if (!chatId) return;
+  if (!chatId) return null;
   try {
-    await api.sendMessage({
+    const msg = await api.sendMessage({
       chat_id: chatId,
       text,
       parse_mode: 'HTML',
       ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
       ...(effectId ? { message_effect_id: effectId } : {}),
     });
+    return msg?.message_id ?? null;
   } catch (e) {
     if (effectId) {
       try {
-        await api.sendMessage({
+        const msg = await api.sendMessage({
           chat_id: chatId,
           text,
           parse_mode: 'HTML',
           ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
         });
-        return;
+        return msg?.message_id ?? null;
       } catch (e2) {
         console.warn('Telegram notification retry failed:', e2?.message || e2);
       }
     }
     console.warn('Telegram notification skipped/failed:', e?.message || e);
+    return null;
+  }
+}
+
+export async function deleteTelegramMessage(chatId, messageId) {
+  if (!chatId || !messageId) return false;
+  try {
+    await api.deleteMessage({
+      chat_id: chatId,
+      message_id: Number(messageId),
+    });
+    return true;
+  } catch (e) {
+    console.warn('Telegram deleteMessage skipped/failed:', e?.message || e);
+    return false;
   }
 }
 
