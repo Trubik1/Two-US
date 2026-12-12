@@ -6,8 +6,12 @@ import { tg } from '../utils/telegram.js';
 import { Avatar } from './Avatar.js';
 import { ReactionEffectCanvas } from './ReactionEffectCanvas.js';
 import laughStickerData from '../assets/lottie/emoji_laugh.json';
+import pleadingStickerData from '../assets/lottie/emoji_pleading.json';
 
-const LaughStickerBurst: React.FC = () => {
+const StickerBurst: React.FC<{ animationData: object; dropShadow: string }> = ({
+  animationData,
+  dropShadow,
+}) => {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ref.current) return;
@@ -16,15 +20,15 @@ const LaughStickerBurst: React.FC = () => {
       renderer: 'svg',
       loop: false,
       autoplay: true,
-      animationData: laughStickerData,
+      animationData,
     });
     return () => anim.destroy();
-  }, []);
+  }, [animationData]);
   return (
     <div
       ref={ref}
-      style={{ left: '50%', top: '48%', transform: 'translate(-50%, -50%)' }}
-      className="absolute w-20 h-20 drop-shadow-[0_0_20px_rgba(250,204,21,0.5)] animate-fadeIn"
+      style={{ left: '50%', top: '48%', transform: 'translate(-50%, -50%)', filter: dropShadow }}
+      className="absolute w-20 h-20 animate-fadeIn"
       aria-hidden="true"
     />
   );
@@ -78,7 +82,7 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
     if (burstTimerRef.current) {
       clearTimeout(burstTimerRef.current);
     }
-    const hideDelay = emoji === '🔥' ? 2350 : emoji === '😂' ? 2300 : 1500;
+    const hideDelay = emoji === '🔥' ? 2350 : emoji === '😂' || emoji === '🥺' ? 2300 : 1500;
     burstTimerRef.current = setTimeout(() => {
       setShowBurst(false);
       burstTimerRef.current = null;
@@ -163,31 +167,18 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
             )}
 
             {localReaction === '🥺' && (
-              <>
-                <span
-                  style={{ left: '50%', top: '48%' }}
-                  className="absolute text-5xl animate-soft-emoji select-none drop-shadow-[0_0_18px_rgba(167,139,250,0.6)]"
-                >
-                  🥺
-                </span>
-                {[
-                  { tx: '-42px', ty: '-36px', sym: '✨' },
-                  { tx: '42px', ty: '-34px', sym: '💫' },
-                  { tx: '-38px', ty: '32px', sym: '💫' },
-                  { tx: '38px', ty: '32px', sym: '✨' },
-                ].map((s, idx) => (
-                  <span
-                    key={idx}
-                    style={{ left: '50%', top: '48%', ['--tx' as any]: s.tx, ['--ty' as any]: s.ty }}
-                    className="absolute text-sm animate-heart-shard select-none"
-                  >
-                    {s.sym}
-                  </span>
-                ))}
-              </>
+              <StickerBurst
+                animationData={pleadingStickerData}
+                dropShadow="drop-shadow(0 0 20px rgba(167,139,250,0.55))"
+              />
             )}
 
-            {localReaction === '😂' && <LaughStickerBurst />}
+            {localReaction === '😂' && (
+              <StickerBurst
+                animationData={laughStickerData}
+                dropShadow="drop-shadow(0 0 20px rgba(250,204,21,0.5))"
+              />
+            )}
 
             {localReaction === '🔥' && (
               <ReactionEffectCanvas reaction="🔥" burstKey={burstKey} />
