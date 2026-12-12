@@ -24,6 +24,7 @@ import { api } from '../api.js';
 import { tg } from '../utils/telegram.js';
 import { fireHeartsExplosion } from '../utils/confetti.js';
 import { BlindRevealCard } from './BlindRevealCard.js';
+import { GlassHeartRibbonAnimation } from './GlassHeartRibbonAnimation.js';
 
 interface AdminPanelModalProps {
   isOpen: boolean;
@@ -64,6 +65,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   const [newQText, setNewQText] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [testReaction, setTestReaction] = useState<string | null>(null);
+  const [logoReplayKey, setLogoReplayKey] = useState(0);
   const [targetQuestionIndex, setTargetQuestionIndex] = useState<number>(pair?.current_question_index || 1);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -474,6 +476,27 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   setTestReaction(emoji);
                 }}
               />
+            </div>
+
+            {/* Logo G1 Ribbon Animation Preview */}
+            <div className="liquid-glass p-4 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-24 h-24 rounded-2xl bg-[#08080A] border border-white/12 flex items-center justify-center overflow-hidden shrink-0">
+                  <GlassHeartRibbonAnimation size={92} loop={true} replayKey={logoReplayKey} />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-white">Анимация логотипа G1</span>
+                  <span className="text-[11px] text-neutral-400 leading-snug">
+                    Стеклянные ленты снизу складываются в сердце и уходят вниз.
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => setLogoReplayKey((k) => k + 1)}
+                className="shrink-0 px-3 py-2 rounded-xl bg-white/[0.08] hover:bg-white/14 border border-white/14 text-xs font-semibold text-white"
+              >
+                Сначала
+              </button>
             </div>
 
             {/* Question Switcher */}
