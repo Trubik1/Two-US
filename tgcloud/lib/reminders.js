@@ -69,8 +69,8 @@ export async function runScheduledReminders(nowMs = Date.now()) {
       }
     }
 
-    // Rule B: 13:00 & 19:00 MSK when nobody answered today
-    if (!u1Answered && !u2Answered && (moscowHour === 13 || moscowHour === 19)) {
+    // Rule B: 13:00, 17:00 & 19:00 MSK when nobody answered today
+    if (!u1Answered && !u2Answered && (moscowHour === 13 || moscowHour === 17 || moscowHour === 19)) {
       const slotKey = `${todayStr}:${moscowHour}`;
       if (p.last_slot_reminder_key !== slotKey) {
         for (const uid of [p.user1_id, p.user2_id]) {

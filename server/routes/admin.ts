@@ -343,7 +343,7 @@ adminRouter.post('/run-scheduled-reminders', async (req: Request, res: Response)
         }
       }
 
-      if (!u1Answered && !u2Answered && (moscowHour === 13 || moscowHour === 19)) {
+      if (!u1Answered && !u2Answered && (moscowHour === 13 || moscowHour === 17 || moscowHour === 19)) {
         const slotKey = `${todayStr}:${moscowHour}`;
         if (p.last_slot_reminder_key !== slotKey) {
           for (const uid of [p.user1_id, p.user2_id]) {
