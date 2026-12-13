@@ -7,6 +7,7 @@ import { Avatar } from './Avatar.js';
 import { ReactionEffectCanvas } from './ReactionEffectCanvas.js';
 import laughStickerData from '../assets/lottie/emoji_laugh.json';
 import pleadingStickerData from '../assets/lottie/emoji_pleading.json';
+import heartStickerData from '../assets/lottie/emoji_heart.json';
 
 const StickerBurst: React.FC<{ animationData: object; dropShadow: string }> = ({
   animationData,
@@ -82,7 +83,7 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
     if (burstTimerRef.current) {
       clearTimeout(burstTimerRef.current);
     }
-    const hideDelay = emoji === '🔥' ? 2350 : emoji === '😂' || emoji === '🥺' ? 2300 : 1500;
+    const hideDelay = emoji === '🔥' || emoji === '❤️' ? 2350 : 2300;
     burstTimerRef.current = setTimeout(() => {
       setShowBurst(false);
       burstTimerRef.current = null;
@@ -141,28 +142,11 @@ export const BlindRevealCard: React.FC<BlindRevealCardProps> = ({
           <div key={burstKey} className="pointer-events-none absolute inset-0 overflow-hidden z-10">
             {localReaction === '❤️' && (
               <>
-                <span
-                  style={{ left: '50%', top: '48%' }}
-                  className="absolute text-3xl animate-heart-grow-pop select-none drop-shadow-[0_0_16px_rgba(244,63,94,0.65)]"
-                >
-                  ❤️
-                </span>
-                {[
-                  { tx: '-38px', ty: '-36px', sym: '💗' },
-                  { tx: '38px', ty: '-34px', sym: '💗' },
-                  { tx: '-46px', ty: '14px', sym: '✨' },
-                  { tx: '46px', ty: '14px', sym: '✨' },
-                  { tx: '0px', ty: '-48px', sym: '💖' },
-                  { tx: '0px', ty: '36px', sym: '💗' },
-                ].map((s, idx) => (
-                  <span
-                    key={idx}
-                    style={{ left: '50%', top: '48%', ['--tx' as any]: s.tx, ['--ty' as any]: s.ty }}
-                    className="absolute text-xs animate-heart-shard select-none"
-                  >
-                    {s.sym}
-                  </span>
-                ))}
+                <ReactionEffectCanvas reaction="❤️" burstKey={burstKey} />
+                <StickerBurst
+                  animationData={heartStickerData}
+                  dropShadow="drop-shadow(0 0 24px rgba(244,63,94,0.65))"
+                />
               </>
             )}
 

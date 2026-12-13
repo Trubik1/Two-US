@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
 interface ReactionEffectCanvasProps {
-  reaction: '🔥' | '😂';
+  reaction: '🔥' | '😂' | '❤️';
   burstKey: number;
 }
 
@@ -13,7 +13,7 @@ interface Particle {
   size: number;
   life: number;
   maxLife: number;
-  kind: 'ember' | 'confetti';
+  kind: 'ember' | 'confetti' | 'heart' | 'spark';
   color: string;
   angle: number;
   spin: number;
@@ -43,7 +43,7 @@ export const ReactionEffectCanvas: React.FC<ReactionEffectCanvasProps> = ({ reac
 
     const particles: Particle[] = [];
     const startTime = performance.now();
-    const duration = reaction === '🔥' ? 2150 : 2500;
+    const duration = reaction === '🔥' ? 2150 : reaction === '❤️' ? 2250 : 2500;
     let lastTime = startTime;
     let rafId = 0;
 
@@ -71,7 +71,46 @@ export const ReactionEffectCanvas: React.FC<ReactionEffectCanvasProps> = ({ reac
       }
     };
 
+    const initHearts = () => {
+      const colors = ['#fb7185', '#f43f5e', '#fda4af', '#fef08a'];
+      for (let i = 0; i < 28; i++) {
+        const fromButton = i < 16;
+        const px = fromButton ? w * (0.55 + Math.random() * 0.14) : w * (0.12 + Math.random() * 0.76);
+        const py = fromButton ? h * 0.84 : h * (0.45 + Math.random() * 0.45);
+        const isSpark = i % 3 === 0;
+        particles.push({
+          x: px,
+          y: py,
+          vx: (Math.random() - 0.5) * 34,
+          vy: -(42 + Math.random() * 64),
+          size: isSpark ? 2 + Math.random() * 2.2 : 5 + Math.random() * 5,
+          life: -Math.random() * 0.35,
+          maxLife: 1.45 + Math.random() * 0.55,
+          kind: isSpark ? 'spark' : 'heart',
+          color: colors[Math.floor(Math.random() * colors.length)],
+          angle: (Math.random() - 0.5) * 0.35,
+          spin: (Math.random() - 0.5) * 1.2,
+          wobblePhase: Math.random() * Math.PI * 2,
+        });
+      }
+    };
+
     if (reaction === '😂') initConfetti();
+    if (reaction === '❤️') initHearts();
+
+    const drawMiniHeart = (cx: number, cy: number, s: number, rot: number, alpha: number, color: string) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.35);
+      ctx.bezierCurveTo(s * 0.55, -s * 0.25, s * 1.1, s * 0.35, 0, s * 1.05);
+      ctx.bezierCurveTo(-s * 1.1, s * 0.35, -s * 0.55, -s * 0.25, 0, s * 0.35);
+      ctx.fill();
+      ctx.restore();
+    };
 
     const drawCornerBurn = (elapsed: number, dt: number) => {
       // Burn sweeps diagonally from bottom-right corner (w, h) to top-left (0, 0)
@@ -229,6 +268,41 @@ export const ReactionEffectCanvas: React.FC<ReactionEffectCanvasProps> = ({ reac
           const tilt = Math.cos(p.life * 9 + p.wobblePhase);
           ctx.fillRect(-p.size * 0.5, -p.size * 0.28 * tilt, p.size, Math.max(1.5, Math.abs(p.size * 0.55 * tilt)));
           ctx.restore();
+        }
+      } else if (reaction === '❤️') {
+        const pulse = elapsed < 650 ? elapsed / 650 : Math.max(0, 1 - (elapsed - 650) / 1400);
+        if (pulse > 0.01) {
+          const glow = ctx.createRadialGradient(w * 0.5, h * 0.48, 8, w * 0.5, h * 0.48, w * 0.65);
+          glow.addColorStop(0, `rgba(244, 63, 94, ${0.26 * pulse})`);
+          glow.addColorStop(0.6, `rgba(251, 113, 133, ${0.12 * pulse})`);
+          glow.addColorStop(1, 'rgba(244, 63, 94, 0)');
+          ctx.fillStyle = glow;
+          ctx.fillRect(0, 0, w, h);
+        }
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life += dt;
+          if (p.life < 0) continue;
+          if (p.life >= p.maxLife) {
+            particles.splice(i, 1);
+            continue;
+          }
+          const t = p.life / p.maxLife;
+          p.x += (p.vx + Math.sin(p.life * 6 + p.wobblePhase) * 16) * dt;
+          p.y += p.vy * dt;
+          p.angle += p.spin * dt;
+          const alpha = t < 0.2 ? t / 0.2 : Math.max(0, 1 - (t - 0.2) / 0.8);
+          if (p.kind === 'spark') {
+            ctx.save();
+            ctx.globalAlpha = alpha * 0.9;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else {
+            drawMiniHeart(p.x, p.y, p.size, p.angle, alpha * 0.9, p.color);
+          }
         }
       }
 
