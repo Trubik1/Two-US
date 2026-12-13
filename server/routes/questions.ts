@@ -321,7 +321,7 @@ questionsRouter.post('/answer', async (req: Request, res: Response) => {
           user.id,
           `✨ <b>Оба ответа готовы!</b>\n\nВы оба ответили на вопрос дня! Заходи смотреть результаты! 🥂`
         );
-      } else {
+      } else if (!existing) {
         await sendTelegramNotification(
           partnerId,
           `🤫 <b>Твоя половинка уже ответила!</b>\n\n${user.first_name} оставил(а) свой тайный ответ. Напиши свой, чтобы сорвать замок и прочитать! 🔒`

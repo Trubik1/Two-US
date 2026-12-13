@@ -352,7 +352,7 @@ export default async function (input, ctx) {
           `✨ <b>Оба ответа готовы!</b>\n\nВы оба ответили на вопрос дня! Заходи смотреть результаты! 🥂`,
           btn
         );
-      } else {
+      } else if (!existing) {
         await sendTelegramNotification(
           partnerId,
           `🤫 <b>Твоя половинка уже ответила!</b>\n\n${safeName} оставил(а) свой тайный ответ. Напиши свой, чтобы сорвать замок и прочитать! 🔒`,
