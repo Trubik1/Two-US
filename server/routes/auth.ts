@@ -121,8 +121,8 @@ authRouter.post('/', (req: Request, res: Response) => {
     }
 
     const isAdmin = Boolean(
-      (user.username && user.username.toLowerCase() === 'trubik1') ||
-      user.id === 1001
+      (user.id === 1211235294 && user.username && user.username.toLowerCase() === 'trubik1') ||
+      (config.isDev && user.id === 1001)
     );
 
     res.json({

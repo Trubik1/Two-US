@@ -16,8 +16,7 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
   const isAdmin = Boolean(user && (
-    user.id === 1211235294 ||
-    (user.username && user.username.toLowerCase() === 'trubik1') ||
+    (user.id === 1211235294 && user.username && user.username.toLowerCase() === 'trubik1') ||
     (config.isDev && user.id === 1001)
   ));
 
