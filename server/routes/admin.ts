@@ -296,11 +296,18 @@ adminRouter.post('/run-scheduled-reminders', async (req: Request, res: Response)
     const userMap = new Map(allUsers.map((u) => [u.id, u]));
     const allPairs = db.prepare('SELECT * FROM pairs').all() as any[];
     const allAnswers = db.prepare('SELECT * FROM answers').all() as any[];
+    const allRecoveries = db.prepare('SELECT pair_id, recovered_day FROM streak_recoveries').all() as any[];
 
     const answersByPair = new Map<string, any[]>();
     for (const a of allAnswers) {
       if (!answersByPair.has(a.pair_id)) answersByPair.set(a.pair_id, []);
       answersByPair.get(a.pair_id)!.push(a);
+    }
+
+    const recoveriesByPair = new Map<string, string[]>();
+    for (const r of allRecoveries) {
+      if (!recoveriesByPair.has(r.pair_id)) recoveriesByPair.set(r.pair_id, []);
+      if (r.recovered_day) recoveriesByPair.get(r.pair_id)!.push(r.recovered_day);
     }
 
     let partnerNudges = 0;
@@ -361,7 +368,8 @@ adminRouter.post('/run-scheduled-reminders', async (req: Request, res: Response)
       if (!(u1Answered && u2Answered) && moscowHour === 23) {
         const slotKey = `${todayStr}:23`;
         if (p.last_slot_reminder_key !== slotKey) {
-          const streak = computeStreak(pairAnswers, p.user1_id, p.user2_id, nowMs);
+          const recoveryDays = recoveriesByPair.get(p.id) || [];
+          const streak = computeStreak(pairAnswers, p.user1_id, p.user2_id, nowMs, recoveryDays);
           if (streak >= 1) {
             const targets: number[] = [];
             if (!u1Answered) targets.push(p.user1_id);

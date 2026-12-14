@@ -1,0 +1,524 @@
+{
+  "package.json": {
+    "mtime": 1796238635.1464942,
+    "seen": 1797250413.0026994,
+    "ast_hash": "cde6a2a0a7b3fccdfdd438e40fffc2b9",
+    "semantic_hash": ""
+  },
+  "postcss.config.js": {
+    "mtime": 1795249851.9134877,
+    "seen": 1797250413.0026994,
+    "ast_hash": "ef3ba2a81ba19f8ea5ddf625521e96f0",
+    "semantic_hash": ""
+  },
+  "scripts/generate_all.py": {
+    "mtime": 1795522405.8977349,
+    "seen": 1797250413.0026994,
+    "ast_hash": "122614051842c0ddb177b42cb01c772c",
+    "semantic_hash": ""
+  },
+  "scripts/test_counts.py": {
+    "mtime": 1795522367.7397833,
+    "seen": 1797250413.0026994,
+    "ast_hash": "96a54a5175ea61ca55d894cade1a3663",
+    "semantic_hash": ""
+  },
+  "server/config.ts": {
+    "mtime": 1796042253.6370144,
+    "seen": 1797250413.0026994,
+    "ast_hash": "7c62b7fe77a249c4805801b44cfef469",
+    "semantic_hash": ""
+  },
+  "server/db.ts": {
+    "mtime": 1797070419.5815573,
+    "seen": 1797250413.0026994,
+    "ast_hash": "6c6ea551c162fafd373ca816c8127c0c",
+    "semantic_hash": ""
+  },
+  "server/index.ts": {
+    "mtime": 1796042268.4124236,
+    "seen": 1797250413.0026994,
+    "ast_hash": "15a127dbbc3c1da3cf48ff0872331fae",
+    "semantic_hash": ""
+  },
+  "server/questionsData.ts": {
+    "mtime": 1795522409.5011952,
+    "seen": 1797250413.0026994,
+    "ast_hash": "474df58f5367f167f79eaae7acd22f6b",
+    "semantic_hash": ""
+  },
+  "server/routes/admin.ts": {
+    "mtime": 1797168691.1513531,
+    "seen": 1797250413.0026994,
+    "ast_hash": "126ed67a54c9deecd15775c5bcdbe314",
+    "semantic_hash": ""
+  },
+  "server/routes/auth.ts": {
+    "mtime": 1796042257.89349,
+    "seen": 1797250413.0026994,
+    "ast_hash": "3417ddf9a89dc812d94d50a9255cd63f",
+    "semantic_hash": ""
+  },
+  "server/routes/pair.ts": {
+    "mtime": 1796144875.0026963,
+    "seen": 1797250413.0026994,
+    "ast_hash": "2c7f8b22d2bb2b3de7366dbe2325c67c",
+    "semantic_hash": ""
+  },
+  "server/routes/questions.ts": {
+    "mtime": 1797186369.519266,
+    "seen": 1797250413.0026994,
+    "ast_hash": "afee3d90b90d14f25d0c2289f36a0887",
+    "semantic_hash": ""
+  },
+  "server/routes/store.ts": {
+    "mtime": 1796042266.065707,
+    "seen": 1797250413.0026994,
+    "ast_hash": "dab293d71302fd28f8ce55bd0bb03a7d",
+    "semantic_hash": ""
+  },
+  "server/routes/webhook.ts": {
+    "mtime": 1796042267.222069,
+    "seen": 1797250413.0026994,
+    "ast_hash": "b32fda605d4fbe36efe847e0bfd62461",
+    "semantic_hash": ""
+  },
+  "server/telegram.ts": {
+    "mtime": 1797070419.8047957,
+    "seen": 1797250413.0026994,
+    "ast_hash": "6ae7e71a700747678c2ea4cfad424447",
+    "semantic_hash": ""
+  },
+  "server/types.d.ts": {
+    "mtime": 1796913175.2960222,
+    "seen": 1797250413.0026994,
+    "ast_hash": "cf939c28deac4c100a0fa5883bd68f09",
+    "semantic_hash": ""
+  },
+  "src/App.tsx": {
+    "mtime": 1796925389.4461489,
+    "seen": 1797250413.0026994,
+    "ast_hash": "6b0e2600ca10dfd92da4f17183e7a1cd",
+    "semantic_hash": ""
+  },
+  "src/api.ts": {
+    "mtime": 1796915248.4829187,
+    "seen": 1797250413.0026994,
+    "ast_hash": "39503de758bae4df423e8c3fc22351ba",
+    "semantic_hash": ""
+  },
+  "src/assets/lottie/emoji_4981422895193393494.json": {
+    "mtime": 1796238617.3359113,
+    "seen": 1797250413.0026994,
+    "ast_hash": "42dc7b1fe9d81a9d8cfde8f362eabf27",
+    "semantic_hash": ""
+  },
+  "src/assets/lottie/emoji_5291965600678044272.json": {
+    "mtime": 1796922114.2156,
+    "seen": 1797250413.0026994,
+    "ast_hash": "06c10904d1ec5cd321000a082aaa63fa",
+    "semantic_hash": ""
+  },
+  "src/assets/lottie/emoji_5292185863780851546.json": {
+    "mtime": 1796914288.0151658,
+    "seen": 1797250413.0026994,
+    "ast_hash": "1e6ac3caa2fddc9a3fa141c68332c8a3",
+    "semantic_hash": ""
+  },
+  "src/assets/lottie/emoji_heart.json": {
+    "mtime": 1797168385.5268965,
+    "seen": 1797250413.0026994,
+    "ast_hash": "6db75c12375286f87cc4ccd88c9995ca",
+    "semantic_hash": ""
+  },
+  "src/assets/lottie/emoji_laugh.json": {
+    "mtime": 1796932140.9451983,
+    "seen": 1797250413.0026994,
+    "ast_hash": "a0ae3fff0337e4766551eacc356735ca",
+    "semantic_hash": ""
+  },
+  "src/assets/lottie/emoji_pleading.json": {
+    "mtime": 1797102481.4561632,
+    "seen": 1797250413.0026994,
+    "ast_hash": "f4f0a40385aa746124c4ceaac75aa3e1",
+    "semantic_hash": ""
+  },
+  "src/assets/lottie/streak_heart_ignite.json": {
+    "mtime": 1796671910.5404737,
+    "seen": 1797250413.0026994,
+    "ast_hash": "661b8a4c708c4f3f1348c540ce35f6d4",
+    "semantic_hash": ""
+  },
+  "src/components/AdminPanelModal.tsx": {
+    "mtime": 1797069525.393497,
+    "seen": 1797250413.0026994,
+    "ast_hash": "ada31396b6ddcae15d7d0b066c6647e4",
+    "semantic_hash": ""
+  },
+  "src/components/AnswerInput.tsx": {
+    "mtime": 1796913368.0705185,
+    "seen": 1797250413.0026994,
+    "ast_hash": "9269decb76a7e38cc7426d348d422267",
+    "semantic_hash": ""
+  },
+  "src/components/ArchiveView.tsx": {
+    "mtime": 1796914321.6849356,
+    "seen": 1797250413.0026994,
+    "ast_hash": "f18d07138d3195a942e2bffb82afcedd",
+    "semantic_hash": ""
+  },
+  "src/components/Avatar.tsx": {
+    "mtime": 1795441196.8232696,
+    "seen": 1797250413.0026994,
+    "ast_hash": "f3891b5e91cf6ff25ade2aed6ef2fc53",
+    "semantic_hash": ""
+  },
+  "src/components/BlindRevealCard.tsx": {
+    "mtime": 1797168404.6086452,
+    "seen": 1797250413.0026994,
+    "ast_hash": "cb8bf94e4040079070b973adbf1d3d00",
+    "semantic_hash": ""
+  },
+  "src/components/BottomNav.tsx": {
+    "mtime": 1795637695.3557646,
+    "seen": 1797250413.0026994,
+    "ast_hash": "0d082817eb73ffd333670b6fe9ecc666",
+    "semantic_hash": ""
+  },
+  "src/components/CustomQuestionModal.tsx": {
+    "mtime": 1796913383.289047,
+    "seen": 1797250413.0026994,
+    "ast_hash": "78befd4d60ab95304e496bca44407a15",
+    "semantic_hash": ""
+  },
+  "src/components/DailyQuestionCard.tsx": {
+    "mtime": 1795723871.9953754,
+    "seen": 1797250413.0026994,
+    "ast_hash": "548d28b74560c80b040fa0ce38845c10",
+    "semantic_hash": ""
+  },
+  "src/components/DailyQuestionView.tsx": {
+    "mtime": 1796914700.7548609,
+    "seen": 1797250413.0026994,
+    "ast_hash": "6acbb9cff1886fb2e2a64513526e09ba",
+    "semantic_hash": ""
+  },
+  "src/components/GlassHeartRibbonAnimation.tsx": {
+    "mtime": 1797069525.2709494,
+    "seen": 1797250413.0026994,
+    "ast_hash": "b72aa09eac716ec3ee45e21c2da85c95",
+    "semantic_hash": ""
+  },
+  "src/components/Header.tsx": {
+    "mtime": 1796913367.9815712,
+    "seen": 1797250413.0026994,
+    "ast_hash": "b82891d6b1c438e2b636c199c1d8d0c1",
+    "semantic_hash": ""
+  },
+  "src/components/OnboardingView.tsx": {
+    "mtime": 1796235189.961235,
+    "seen": 1797250413.0026994,
+    "ast_hash": "cfa1f315431b774f8d3b1d14b16972c1",
+    "semantic_hash": ""
+  },
+  "src/components/PackRouletteModal.tsx": {
+    "mtime": 1795975877.5509565,
+    "seen": 1797250413.0026994,
+    "ast_hash": "fb8d02468a302d86bdb7ac2444c70280",
+    "semantic_hash": ""
+  },
+  "src/components/PairInviteModal.tsx": {
+    "mtime": 1796235192.2004623,
+    "seen": 1797250413.0026994,
+    "ast_hash": "52b5330eff2568e5c27b18651e3674aa",
+    "semantic_hash": ""
+  },
+  "src/components/ReactionEffectCanvas.tsx": {
+    "mtime": 1797168404.4818301,
+    "seen": 1797250413.0026994,
+    "ast_hash": "b3ff3715b5dbcb80df1f600a08feebca",
+    "semantic_hash": ""
+  },
+  "src/components/SettingsModal.tsx": {
+    "mtime": 1796913368.2093668,
+    "seen": 1797250413.0026994,
+    "ast_hash": "3bed28780227b701539049b6c529ea23",
+    "semantic_hash": ""
+  },
+  "src/components/StoreView.tsx": {
+    "mtime": 1795978001.8275907,
+    "seen": 1797250413.0026994,
+    "ast_hash": "b63e9cd20e59cd9f268791b3062574db",
+    "semantic_hash": ""
+  },
+  "src/components/StreakCelebrationModal.tsx": {
+    "mtime": 1796671753.0054271,
+    "seen": 1797250413.0026994,
+    "ast_hash": "a23ecfaa603c480ac4ce57c4bb5f8818",
+    "semantic_hash": ""
+  },
+  "src/components/TelegramStarIcon.tsx": {
+    "mtime": 1795725961.666494,
+    "seen": 1797250413.0026994,
+    "ast_hash": "e7eaeac6b167c6caa9a7854a259285e0",
+    "semantic_hash": ""
+  },
+  "src/index.css": {
+    "mtime": 1796922142.8834667,
+    "seen": 1797250413.0026994,
+    "ast_hash": "cae868b04871637f5ff825d191b3e7ae",
+    "semantic_hash": ""
+  },
+  "src/main.tsx": {
+    "mtime": 1795250339.0245812,
+    "seen": 1797250413.0026994,
+    "ast_hash": "137040c9fb472df43a1e2ba0e99f5254",
+    "semantic_hash": ""
+  },
+  "src/types.ts": {
+    "mtime": 1796914321.5928345,
+    "seen": 1797250413.0026994,
+    "ast_hash": "4e4fc5a00e02967f331e855c31563625",
+    "semantic_hash": ""
+  },
+  "src/utils/confetti.ts": {
+    "mtime": 1795639024.085653,
+    "seen": 1797250413.0026994,
+    "ast_hash": "a663622385f32067b9db7b68667bf8aa",
+    "semantic_hash": ""
+  },
+  "src/utils/date.ts": {
+    "mtime": 1795467026.4831555,
+    "seen": 1797250413.0026994,
+    "ast_hash": "34b75cd8c7defb7e8ef9e3733294a012",
+    "semantic_hash": ""
+  },
+  "src/utils/telegram.ts": {
+    "mtime": 1795250089.1837008,
+    "seen": 1797250413.0026994,
+    "ast_hash": "152c3ee052b53e171dbe47c6daaf6881",
+    "semantic_hash": ""
+  },
+  "src/vite-env.d.ts": {
+    "mtime": 1795716385.6892872,
+    "seen": 1797250413.0026994,
+    "ast_hash": "0352474ba2918efe13895edbc3780d94",
+    "semantic_hash": ""
+  },
+  "tailwind.config.js": {
+    "mtime": 1795249848.9209335,
+    "seen": 1797250413.0026994,
+    "ast_hash": "a5aed0eaf9ee8ba2ded4c457a16e2cc5",
+    "semantic_hash": ""
+  },
+  "tests/_tg_hooks.mjs": {
+    "mtime": 1797245995.4666858,
+    "seen": 1797250413.0026994,
+    "ast_hash": "349fce526b1e9c62493d54b2e43f2223",
+    "semantic_hash": ""
+  },
+  "tests/_tg_register.mjs": {
+    "mtime": 1797245966.4896305,
+    "seen": 1797250413.0026994,
+    "ast_hash": "81e0fd0c445ab1d363356c28b248ba80",
+    "semantic_hash": ""
+  },
+  "tests/_tg_sdk_stub.mjs": {
+    "mtime": 1797246230.2124918,
+    "seen": 1797250413.0026994,
+    "ast_hash": "e438ccf274a7c9f1b9024cdebff6e87d",
+    "semantic_hash": ""
+  },
+  "tests/api.test.ts": {
+    "mtime": 1797070487.3413718,
+    "seen": 1797250413.0026994,
+    "ast_hash": "e690e99832df31d46d665c5ff389eb0e",
+    "semantic_hash": ""
+  },
+  "tests/date.test.mjs": {
+    "mtime": 1797246318.2206197,
+    "seen": 1797250413.0026994,
+    "ast_hash": "7d0a2995c295ae2fba326ce4c3eab8a9",
+    "semantic_hash": ""
+  },
+  "tests/helpers.test.mjs": {
+    "mtime": 1797246175.0309565,
+    "seen": 1797250413.0026994,
+    "ast_hash": "d6a97c1fe6df1ef88d88a00cd1f961ca",
+    "semantic_hash": ""
+  },
+  "tests/reminders.test.mjs": {
+    "mtime": 1797246236.5633261,
+    "seen": 1797250413.0026994,
+    "ast_hash": "cf812a86c8fbab272c24655aef56ab3f",
+    "semantic_hash": ""
+  },
+  "tests/security.test.ts": {
+    "mtime": 1797245903.933846,
+    "seen": 1797250413.0026994,
+    "ast_hash": "a63271eeb8954c38da7822fe385516e8",
+    "semantic_hash": ""
+  },
+  "tests/telegram-initdata.test.mjs": {
+    "mtime": 1797246257.5816057,
+    "seen": 1797250413.0026994,
+    "ast_hash": "5f3d8bb061d838bc5d026ed833ee4b41",
+    "semantic_hash": ""
+  },
+  "tgcloud/endpoints/admin.js": {
+    "mtime": 1797091563.7077844,
+    "seen": 1797250413.0026994,
+    "ast_hash": "ad77b808c1b1a0f337a2f9cb190f1c9f",
+    "semantic_hash": ""
+  },
+  "tgcloud/endpoints/auth.js": {
+    "mtime": 1796235180.3539808,
+    "seen": 1797250413.0026994,
+    "ast_hash": "ca9c44b126c7490c044f16475fde19ba",
+    "semantic_hash": ""
+  },
+  "tgcloud/endpoints/pair.js": {
+    "mtime": 1796144867.8392773,
+    "seen": 1797250413.0026994,
+    "ast_hash": "259bfa579415162b765aa82e8040c7a8",
+    "semantic_hash": ""
+  },
+  "tgcloud/endpoints/questions.js": {
+    "mtime": 1797186369.3939977,
+    "seen": 1797250413.0026994,
+    "ast_hash": "7124a0aa687582a08247254e648ab608",
+    "semantic_hash": ""
+  },
+  "tgcloud/endpoints/store.js": {
+    "mtime": 1795975746.968718,
+    "seen": 1797250413.0026994,
+    "ast_hash": "e70802172f781eb985bea3ddcd97779a",
+    "semantic_hash": ""
+  },
+  "tgcloud/handlers/message.js": {
+    "mtime": 1796144878.908905,
+    "seen": 1797250413.0026994,
+    "ast_hash": "8b0c0d8034ab3c767b07333ede653a6a",
+    "semantic_hash": ""
+  },
+  "tgcloud/handlers/pre_checkout_query.js": {
+    "mtime": 1796042222.2585232,
+    "seen": 1797250413.0026994,
+    "ast_hash": "ec607d4c02a372bc883ee671dd826559",
+    "semantic_hash": ""
+  },
+  "tgcloud/lib/helpers.js": {
+    "mtime": 1797070419.691731,
+    "seen": 1797250413.0026994,
+    "ast_hash": "c7b20437549733fb4476f6d1f0e4ec2a",
+    "semantic_hash": ""
+  },
+  "tgcloud/lib/questionsData.js": {
+    "mtime": 1795636431.9829009,
+    "seen": 1797250413.0026994,
+    "ast_hash": "c2ea6366e33878f67981259620900463",
+    "semantic_hash": ""
+  },
+  "tgcloud/lib/reminders.js": {
+    "mtime": 1797168691.03644,
+    "seen": 1797250413.0026994,
+    "ast_hash": "3395f8d5523e2fb423d96378dde318ba",
+    "semantic_hash": ""
+  },
+  "tgcloud/lib/security.js": {
+    "mtime": 1796913175.0051186,
+    "seen": 1797250413.0026994,
+    "ast_hash": "24cc7923eee3569e4e9bc6ab8c1d71d8",
+    "semantic_hash": ""
+  },
+  "tgcloud/lib/seed.js": {
+    "mtime": 1795636450.107205,
+    "seen": 1797250413.0026994,
+    "ast_hash": "c5f2ad09e2403c2dafc7ce15be16a239",
+    "semantic_hash": ""
+  },
+  "tgcloud/lib/storeConfig.js": {
+    "mtime": 1795725963.9023938,
+    "seen": 1797250413.0026994,
+    "ast_hash": "6a1dc9247eebdd2f577959ba3fac3500",
+    "semantic_hash": ""
+  },
+  "tgcloud/schema.js": {
+    "mtime": 1797070419.4587927,
+    "seen": 1797250413.0026994,
+    "ast_hash": "0439f47df3c571be143b2b5d4d472272",
+    "semantic_hash": ""
+  },
+  "tgcloud/tasks/reminders.js": {
+    "mtime": 1797091563.5374603,
+    "seen": 1797250413.0026994,
+    "ast_hash": "bd9394ca0826b65d91163265c36b08c7",
+    "semantic_hash": ""
+  },
+  "tsconfig.json": {
+    "mtime": 1795249867.3067493,
+    "seen": 1797250413.0026994,
+    "ast_hash": "224abb1d03675e714db62fb63c824fa5",
+    "semantic_hash": ""
+  },
+  "tsconfig.server.json": {
+    "mtime": 1795249872.1673474,
+    "seen": 1797250413.0026994,
+    "ast_hash": "ece2ce4ba6cf705b3f8bcbe53f2a3c10",
+    "semantic_hash": ""
+  },
+  "vite.config.ts": {
+    "mtime": 1795249856.940568,
+    "seen": 1797250413.0026994,
+    "ast_hash": "136c4d71406e45331a817db5b0750f42",
+    "semantic_hash": ""
+  },
+  "AGENTS.md": {
+    "mtime": 1795447623.1365657,
+    "seen": 1797250413.0026994,
+    "ast_hash": "4e6ee2caa84c785b2a8347b67d83df2b",
+    "semantic_hash": ""
+  },
+  "AI_PROMPT_SPECIFICATION.md": {
+    "mtime": 1795249071.9822955,
+    "seen": 1797250413.0026994,
+    "ast_hash": "1048fc0eb5f959334c66bf1524dcf212",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1795250429.2093563,
+    "seen": 1797250413.0026994,
+    "ast_hash": "f37d210e09370ed9b4e4501c3d8a8091",
+    "semantic_hash": ""
+  },
+  "docs/tgcloud-sdk.md": {
+    "mtime": 1795447623.1375713,
+    "seen": 1797250413.0026994,
+    "ast_hash": "4dcba970d57978c393a4dee325fce662",
+    "semantic_hash": ""
+  },
+  "index.html": {
+    "mtime": 1795974518.8131173,
+    "seen": 1797250413.0026994,
+    "ast_hash": "73a77c2cce26eea3de130609c52716bf",
+    "semantic_hash": ""
+  },
+  "questions_catalog.md": {
+    "mtime": 1795522409.5017314,
+    "seen": 1797250413.0026994,
+    "ast_hash": "aa7e8fa34427e1d6afdb8d2543405414",
+    "semantic_hash": ""
+  },
+  "public/tg-star.webp": {
+    "mtime": 1795725932.1048293,
+    "seen": 1797250413.0026994,
+    "ast_hash": "753b6828411c56ac58fb09f892e523bb",
+    "semantic_hash": ""
+  },
+  "package-lock.json": {
+    "mtime": 1796238635.2050614,
+    "seen": 1797250413.0026994,
+    "ast_hash": "80d99b36d2db57abc6c78ea66cfa9c7e",
+    "semantic_hash": ""
+  }
+}

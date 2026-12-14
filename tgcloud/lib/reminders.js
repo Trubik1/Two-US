@@ -1,5 +1,5 @@
 import { db, eq } from 'sdk/db';
-import { users, pairs, answers } from '../schema.js';
+import { users, pairs, answers, streakRecoveries } from '../schema.js';
 import {
   APP_URL,
   computeStreak,
@@ -17,11 +17,18 @@ export async function runScheduledReminders(nowMs = Date.now()) {
   const userMap = new Map(allUsers.map((u) => [u.id, u]));
   const allPairs = await db.select().from(pairs).all();
   const allAnswers = await db.select().from(answers).all();
+  const allRecoveries = await db.select().from(streakRecoveries).all();
 
   const answersByPair = new Map();
   for (const a of allAnswers) {
     if (!answersByPair.has(a.pair_id)) answersByPair.set(a.pair_id, []);
     answersByPair.get(a.pair_id).push(a);
+  }
+
+  const recoveriesByPair = new Map();
+  for (const r of allRecoveries) {
+    if (!recoveriesByPair.has(r.pair_id)) recoveriesByPair.set(r.pair_id, []);
+    if (r.recovered_day) recoveriesByPair.get(r.pair_id).push(r.recovered_day);
   }
 
   let partnerNudges = 0;
@@ -94,7 +101,8 @@ export async function runScheduledReminders(nowMs = Date.now()) {
     if (!(u1Answered && u2Answered) && moscowHour === 23) {
       const slotKey = `${todayStr}:23`;
       if (p.last_slot_reminder_key !== slotKey) {
-        const streak = computeStreak(pairAnswers, p.user1_id, p.user2_id, nowMs);
+        const recoveryDays = recoveriesByPair.get(p.id) || [];
+        const streak = computeStreak(pairAnswers, p.user1_id, p.user2_id, nowMs, recoveryDays);
         if (streak >= 1) {
           const targets = [];
           if (!u1Answered) targets.push(p.user1_id);
