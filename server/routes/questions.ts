@@ -309,13 +309,13 @@ questionsRouter.post('/answer', async (req: Request, res: Response) => {
     // Send notifications
     if (partnerId) {
       if (isMatch) {
-        const matchMsg = `💞 <b>100% СОВПАДЕНИЕ!</b> ❤️❤️❤️\n\nВы ответили абсолютно одинаково («${answerText.trim()}»)! Настоящая телепатия 💖✨`;
+        const matchMsg = `💞 <b>100% СОВПАДЕНИЕ!</b> ❤️❤️❤️\n\nВы ответили абсолютно одинаково («${escapeHtml(answerText.trim())}»)! Настоящая телепатия 💖✨`;
         await sendTelegramNotification(partnerId, matchMsg);
         await sendTelegramNotification(user.id, matchMsg);
       } else if (isRevealed) {
         await sendTelegramNotification(
           partnerId,
-          `✨ <b>Магия сработала!</b>\n\n${user.first_name} только что ответил(а) на вопрос дня! Оба ответа готовы — заходи смотреть результаты! 🥂`
+          `✨ <b>Магия сработала!</b>\n\n${escapeHtml(user.first_name)} только что ответил(а) на вопрос дня! Оба ответа готовы — заходи смотреть результаты! 🥂`
         );
         await sendTelegramNotification(
           user.id,
@@ -324,7 +324,7 @@ questionsRouter.post('/answer', async (req: Request, res: Response) => {
       } else if (!existing) {
         await sendTelegramNotification(
           partnerId,
-          `🤫 <b>Твоя половинка уже ответила!</b>\n\n${user.first_name} оставил(а) свой тайный ответ. Напиши свой, чтобы сорвать замок и прочитать! 🔒`
+          `🤫 <b>Твоя половинка уже ответила!</b>\n\n${escapeHtml(user.first_name)} оставил(а) свой тайный ответ. Напиши свой, чтобы сорвать замок и прочитать! 🔒`
         );
       }
     }
@@ -358,7 +358,7 @@ questionsRouter.post('/nudge', async (req: Request, res: Response) => {
     }
     await sendTelegramNotification(
       partnerId,
-      `💌 <b>${user.first_name} ждёт твоего ответа!</b>\n\nЗайди в Two Us и ответь на Вопрос Дня, чтобы вы оба увидели ответы друг друга 🔒✨`
+      `💌 <b>${escapeHtml(user.first_name)} ждёт твоего ответа!</b>\n\nЗайди в Two Us и ответь на Вопрос Дня, чтобы вы оба увидели ответы друг друга 🔒✨`
     );
     res.json({ ok: true, message: 'Напоминание отправлено партнеру!' });
   } catch (err: any) {

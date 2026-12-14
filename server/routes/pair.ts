@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { db } from '../db.js';
 import { config } from '../config.js';
 import { sendTelegramNotification } from '../telegram.js';
+import { escapeHtml } from '../../tgcloud/lib/security.js';
 
 export const pairRouter = Router();
 
@@ -207,7 +208,7 @@ pairRouter.post('/join', async (req: Request, res: Response) => {
     // Send push notification to user1
     await sendTelegramNotification(
       pair.user1_id,
-      `💖 <b>Поздравляем! Ваша пара подтверждена!</b>\n\n${currentUser.first_name} принял(а) приглашение. Теперь у вас общее пространство вопросов дня со слепыми ответами 🔒✨`,
+      `💖 <b>Поздравляем! Ваша пара подтверждена!</b>\n\n${escapeHtml(currentUser.first_name)} принял(а) приглашение. Теперь у вас общее пространство вопросов дня со слепыми ответами 🔒✨`,
       {
         inline_keyboard: [
           [
