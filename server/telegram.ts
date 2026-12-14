@@ -82,7 +82,19 @@ export function validateTelegramInitData(initDataString: string): { isValid: boo
       .update(dataCheckString)
       .digest('hex');
 
-    if (calculatedHash !== hash) {
+    if (hash.length !== calculatedHash.length || !/^[0-9a-f]+$/.test(hash)) {
+      return { isValid: false };
+    }
+
+    const hashBuf = Buffer.from(hash, 'hex');
+    const calcBuf = Buffer.from(calculatedHash, 'hex');
+    if (hashBuf.length !== calcBuf.length || !crypto.timingSafeEqual(hashBuf, calcBuf)) {
+      return { isValid: false };
+    }
+
+    const authDate = Number(params.get('auth_date'));
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!Number.isFinite(authDate) || authDate <= 0 || nowSec - authDate > 86400 || authDate - nowSec > 300) {
       return { isValid: false };
     }
 
